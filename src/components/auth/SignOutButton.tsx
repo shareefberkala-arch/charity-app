@@ -1,0 +1,24 @@
+"use client";
+
+import { LogOut } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { t } from "@/lib/i18n";
+
+export function SignOutButton() {
+  async function handleSignOut() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    window.location.assign("/login");
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleSignOut}
+      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+    >
+      <LogOut className="h-4 w-4" />
+      {t.nav.logout}
+    </button>
+  );
+}
