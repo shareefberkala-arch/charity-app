@@ -63,17 +63,19 @@ export async function createDistrictAction(
 }
 
 export async function updateDistrictAction(
-  id: string,
+  id: number | string,
   name: string,
   code: string
 ): Promise<ActionResult> {
   const { supabase, error: authError } = await assertSuperAdmin();
   if (authError) return { ok: false, error: authError };
 
-  const cleanName = name.trim();
-  const cleanCode = code.trim().toUpperCase();
+  const rawId = String(id ?? "").trim();
+  const parsedId = Number(rawId);
+  const cleanName = String(name ?? "").trim();
+  const cleanCode = String(code ?? "").trim().toUpperCase();
 
-  if (!id || !cleanName) {
+  if (!rawId || !Number.isInteger(parsedId) || parsedId <= 0 || !cleanName) {
     return { ok: false, error: t.app.requiredField };
   }
   if (!/^[A-Z]{3}$/.test(cleanCode)) {
@@ -83,7 +85,7 @@ export async function updateDistrictAction(
   const { error } = await supabase
     .from("districts")
     .update({ name: cleanName, code: cleanCode })
-    .eq("id", id);
+    .eq("id", parsedId);
 
   if (error) {
     return { ok: false, error: error.message };

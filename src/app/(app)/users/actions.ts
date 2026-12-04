@@ -10,7 +10,7 @@ export interface CreateUserInput {
   email: string;
   password: string;
   role: "team_leader" | "team_member";
-  districtId?: string;
+  districtId?: number | string;
   teamCode?: string;
   leaderId?: string;
 }
@@ -18,6 +18,16 @@ export interface CreateUserInput {
 export interface ActionResult {
   ok: boolean;
   error?: string;
+}
+
+function parseDistrictId(value: unknown): number | null {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
 }
 
 export async function createTeamUserAction(
@@ -46,10 +56,10 @@ export async function createTeamUserAction(
     return { ok: false, error: t.app.unexpectedError };
   }
 
-  const fullName = input.fullName.trim();
-  const phone = input.phone.trim();
-  const email = input.email.trim().toLowerCase();
-  const password = input.password;
+  const fullName = String(input.fullName ?? "").trim();
+  const phone = String(input.phone ?? "").trim();
+  const email = String(input.email ?? "").trim().toLowerCase();
+  const password = String(input.password ?? "");
 
   if (!fullName || !phone || !email) {
     return { ok: false, error: t.app.requiredField };
@@ -59,38 +69,48 @@ export async function createTeamUserAction(
   }
 
   let targetRole: "team_leader" | "team_member";
-  let resolvedDistrictId: string | null = null;
+  let resolvedDistrictId: number | null = null;
   let resolvedTeamCode: string | null = null;
   let resolvedLeaderId: string | null = null;
 
   if (callerProfile.role === "team_leader") {
     // Team leaders can only create members under themselves in their own district.
-    if (!callerProfile.district_id) {
+    const callerDistrictId = parseDistrictId(callerProfile.district_id);
+    if (!callerDistrictId) {
       return { ok: false, error: t.users.districtRequired };
     }
     targetRole = "team_member";
-    resolvedDistrictId = callerProfile.district_id;
-    resolvedLeaderId = callerProfile.id;
+    resolvedDistrictId = callerDistrictId;
+    resolvedLeaderId = String(callerProfile.id);
     resolvedTeamCode = null;
   } else {
-    targetRole = input.role;
+    const requestedRole = String(input.role ?? "").trim();
+    if (requestedRole !== "team_leader" && requestedRole !== "team_member") {
+      return { ok: false, error: t.app.unexpectedError };
+    }
+    targetRole = requestedRole;
 
     if (targetRole === "team_leader") {
-      const districtId = input.districtId?.trim() || "";
-      const teamCode = input.teamCode?.trim().toUpperCase() || "";
-
-      if (!districtId) {
+      const rawDistrictId = String(input.districtId ?? "").trim();
+      if (!rawDistrictId) {
         return { ok: false, error: t.users.districtRequired };
       }
+
+      const parsedDistrictId = parseDistrictId(rawDistrictId);
+      if (!parsedDistrictId) {
+        return { ok: false, error: t.users.districtInvalid };
+      }
+
+      const teamCode = String(input.teamCode ?? "").trim().toUpperCase();
       if (!teamCode) {
         return { ok: false, error: t.users.teamCodeRequired };
       }
 
-      resolvedDistrictId = districtId;
+      resolvedDistrictId = parsedDistrictId;
       resolvedTeamCode = teamCode;
       resolvedLeaderId = null;
     } else {
-      const leaderId = input.leaderId?.trim() || "";
+      const leaderId = String(input.leaderId ?? "").trim();
       if (!leaderId) {
         return { ok: false, error: t.users.leaderRequired };
       }
@@ -102,12 +122,13 @@ export async function createTeamUserAction(
         .eq("role", "team_leader")
         .maybeSingle();
 
-      if (!leader || !leader.district_id) {
+      const leaderDistrictId = parseDistrictId(leader?.district_id);
+      if (!leader || !leaderDistrictId) {
         return { ok: false, error: t.users.leaderRequired };
       }
 
-      resolvedDistrictId = leader.district_id;
-      resolvedLeaderId = leader.id;
+      resolvedDistrictId = leaderDistrictId;
+      resolvedLeaderId = String(leader.id);
       resolvedTeamCode = null;
     }
   }

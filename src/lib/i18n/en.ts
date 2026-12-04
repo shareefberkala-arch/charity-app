@@ -142,6 +142,7 @@ export const en = {
     emptyState: "No team users found yet.",
     teamCodeRequired: "Team code is required for a team leader.",
     districtRequired: "Please select a district.",
+    districtInvalid: "Please select a valid district.",
     leaderRequired: "Please select a team leader.",
     passwordTooShort: "Password must be at least 8 characters.",
   },

@@ -47,9 +47,11 @@ export function UsersManager({
     setEmail("");
     setPassword("");
     setDistrictId(
-      !isSuperAdmin && currentProfile.district_id
-        ? currentProfile.district_id
-        : districts[0]?.id ?? ""
+      !isSuperAdmin && currentProfile.district_id != null
+        ? String(currentProfile.district_id)
+        : districts[0]?.id != null
+          ? String(districts[0].id)
+          : ""
     );
     setTeamCode("");
     setLeaderId(leaders[0]?.id ?? "");
@@ -70,18 +72,20 @@ export function UsersManager({
     setSuccess(null);
     setSaving(true);
 
+    const parsedLeaderDistrictId = selectedLeader?.district_id ?? undefined;
+    const effectiveRole = isSuperAdmin ? formRole : "team_member";
+
     const result = await createTeamUserAction({
       fullName,
       phone,
       email,
       password,
-      role: isSuperAdmin ? formRole : "team_member",
+      role: effectiveRole,
       districtId:
-        formRole === "team_leader"
-          ? districtId
-          : selectedLeader?.district_id ?? currentProfile.district_id ?? "",
-      teamCode: formRole === "team_leader" ? teamCode : undefined,
-      leaderId: formRole === "team_member" ? leaderId : undefined,
+        effectiveRole === "team_leader" ? districtId : parsedLeaderDistrictId,
+      teamCode: effectiveRole === "team_leader" ? teamCode : undefined,
+      leaderId:
+        effectiveRole === "team_member" && isSuperAdmin ? leaderId : undefined,
     });
 
     setSaving(false);
@@ -251,7 +255,7 @@ export function UsersManager({
                   >
                     <option value="">{t.users.selectDistrict}</option>
                     {districts.map((d) => (
-                      <option key={d.id} value={d.id}>
+                      <option key={d.id} value={String(d.id)}>
                         {d.name} ({d.code})
                       </option>
                     ))}
