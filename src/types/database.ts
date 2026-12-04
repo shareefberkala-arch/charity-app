@@ -1,5 +1,14 @@
 export type UserRole = "super_admin" | "team_leader" | "team_member";
 
+export type BeneficiaryStatus =
+  | "draft"
+  | "submitted"
+  | "approved"
+  | "rejected"
+  | "returned";
+
+export type BeneficiaryClientStatus = "draft" | "submitted";
+
 export interface District {
   id: number;
   name: string;
@@ -19,4 +28,26 @@ export interface Profile {
   created_at?: string;
   district?: District | null;
   leader?: Pick<Profile, "id" | "full_name" | "team_code"> | null;
+}
+
+export interface Beneficiary {
+  id: string;
+  full_name: string;
+  guardian_name: string;
+  gender: string;
+  date_of_birth: string;
+  phone: string;
+  address: string;
+  place: string;
+  aid_type: string;
+  notes: string | null;
+  photo_path: string | null;
+  status: BeneficiaryStatus;
+  review_note: string | null;
+  id_number?: string | null;
+  district_id: number | null;
+  team_leader_id: string | null;
+  created_by: string;
+  created_at?: string;
+  updated_at?: string;
 }
