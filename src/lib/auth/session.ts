@@ -1,41 +1,71 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, UserRole } from "@/types/database";
 
-export async function getCurrentUserProfile(): Promise<{
+const PROFILE_SELECT =
+  "id, full_name, phone, email, role, district_id, team_code, leader_id, is_active, created_at, district:districts(id, name, code)";
+
+export const getAuthSession = cache(async (): Promise<{
+  userId: string;
+  email: string | null;
+  aal: { currentLevel: string | null; nextLevel: string | null };
+}> => {
+  const supabase = await createClient();
+  const { data: claimsData, error: claimsError } =
+    await supabase.auth.getClaims();
+
+  const claims = claimsData?.claims;
+  const userId = !claimsError && claims?.sub ? String(claims.sub) : null;
+
+  if (!userId) {
+    redirect("/login");
+  }
+
+  const claimAal = claims?.aal ? String(claims.aal) : null;
+  let aal = {
+    currentLevel: claimAal,
+    nextLevel: claimAal,
+  };
+
+  if (claimAal !== "aal2") {
+    const { data: aalData } =
+      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    aal = {
+      currentLevel: aalData?.currentLevel ?? claimAal,
+      nextLevel: aalData?.nextLevel ?? claimAal,
+    };
+  }
+
+  return {
+    userId,
+    email: claims?.email ? String(claims.email) : null,
+    aal,
+  };
+});
+
+export const getCurrentUserProfile = cache(async (): Promise<{
   userId: string;
   email: string | null;
   profile: Profile | null;
   aal: { currentLevel: string | null; nextLevel: string | null };
-}> {
+}> => {
+  const { userId, email, aal } = await getAuthSession();
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: aalData } =
-    await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("*, district:districts(id, name, code)")
-    .eq("id", user.id)
+    .select(PROFILE_SELECT)
+    .eq("id", userId)
     .maybeSingle();
 
   return {
-    userId: user.id,
-    email: user.email ?? null,
+    userId,
+    email,
     profile: (profile as Profile | null) ?? null,
-    aal: {
-      currentLevel: aalData?.currentLevel ?? null,
-      nextLevel: aalData?.nextLevel ?? null,
-    },
+    aal,
   };
-}
+});
 
 export async function requireRole(allowedRoles: UserRole[]): Promise<Profile> {
   const { profile } = await getCurrentUserProfile();

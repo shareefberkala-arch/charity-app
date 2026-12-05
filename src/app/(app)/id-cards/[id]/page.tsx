@@ -11,8 +11,10 @@ export default async function IdCardPlaceholderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireRole(["super_admin"]);
-  const { id } = await params;
+  const [, { id }] = await Promise.all([
+    requireRole(["super_admin"]),
+    params,
+  ]);
 
   const supabase = await createClient();
   const { data } = await supabase
@@ -28,26 +30,32 @@ export default async function IdCardPlaceholderDetailPage({
 
   const beneficiary = data as Beneficiary;
 
-  let district: District | null = null;
-  if (beneficiary.district_id != null) {
-    const districtIdNum = Number(beneficiary.district_id);
-    if (Number.isInteger(districtIdNum) && districtIdNum > 0) {
-      const { data: distRow } = await supabase
-        .from("districts")
-        .select("id, name, code")
-        .eq("id", districtIdNum)
-        .maybeSingle();
-      district = (distRow as District | null) ?? null;
-    }
-  }
+  const districtIdNum =
+    beneficiary.district_id != null ? Number(beneficiary.district_id) : null;
+  const validDistrictId =
+    districtIdNum != null &&
+    Number.isInteger(districtIdNum) &&
+    districtIdNum > 0
+      ? districtIdNum
+      : null;
 
-  let signedPhotoUrl: string | null = null;
-  if (beneficiary.photo_path) {
-    const { data: signedData } = await supabase.storage
-      .from("beneficiary-photos")
-      .createSignedUrl(beneficiary.photo_path, 3600);
-    signedPhotoUrl = signedData?.signedUrl ?? null;
-  }
+  const [districtResult, signedPhotoResult] = await Promise.all([
+    validDistrictId
+      ? supabase
+          .from("districts")
+          .select("id, name, code")
+          .eq("id", validDistrictId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    beneficiary.photo_path
+      ? supabase.storage
+          .from("beneficiary-photos")
+          .createSignedUrl(beneficiary.photo_path, 3600)
+      : Promise.resolve({ data: null }),
+  ]);
+
+  const district = (districtResult.data as District | null) ?? null;
+  const signedPhotoUrl = signedPhotoResult.data?.signedUrl ?? null;
 
   return (
     <div className="space-y-5">

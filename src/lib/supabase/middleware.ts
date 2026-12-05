@@ -57,47 +57,53 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  let user = null;
+  let userId: string | null = null;
+  let claimAal: string | null = null;
   try {
-    const { data } = await supabase.auth.getUser();
-    user = data.user;
+    const { data, error } = await supabase.auth.getClaims();
+    if (!error && data?.claims?.sub) {
+      userId = String(data.claims.sub);
+      claimAal = data.claims.aal ? String(data.claims.aal) : null;
+    }
   } catch {
-    user = null;
+    userId = null;
   }
 
-  if (!user) {
+  if (!userId) {
     if (isLoginRoute) {
       return supabaseResponse;
     }
     return redirectWithCookies("/login");
   }
 
-  const { data: aalData } =
-    await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (claimAal !== "aal2") {
+    const { data: aalData } =
+      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
 
-  const needsMfaChallenge =
-    aalData?.nextLevel === "aal2" && aalData?.currentLevel !== "aal2";
+    const needsMfaChallenge =
+      aalData?.nextLevel === "aal2" && aalData?.currentLevel !== "aal2";
 
-  if (needsMfaChallenge) {
-    if (isMfaVerifyRoute) {
-      return supabaseResponse;
-    }
-    return redirectWithCookies("/mfa/verify");
-  }
-
-  // Enforce mandatory TOTP enrollment for super_admin on first login.
-  if (aalData?.currentLevel !== "aal2") {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profile?.role === "super_admin") {
-      if (isSecurityRoute) {
+    if (needsMfaChallenge) {
+      if (isMfaVerifyRoute) {
         return supabaseResponse;
       }
-      return redirectWithCookies("/security");
+      return redirectWithCookies("/mfa/verify");
+    }
+
+    // Enforce mandatory TOTP enrollment for super_admin on first login.
+    if (aalData?.currentLevel !== "aal2") {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", userId)
+        .maybeSingle();
+
+      if (profile?.role === "super_admin") {
+        if (isSecurityRoute) {
+          return supabaseResponse;
+        }
+        return redirectWithCookies("/security");
+      }
     }
   }
 

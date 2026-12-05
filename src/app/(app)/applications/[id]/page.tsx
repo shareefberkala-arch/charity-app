@@ -13,13 +13,11 @@ export default async function ApplicationDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ edit?: string }>;
 }) {
-  const profile = await requireRole([
-    "super_admin",
-    "team_member",
-    "team_leader",
+  const [profile, { id }, { edit }] = await Promise.all([
+    requireRole(["super_admin", "team_member", "team_leader"]),
+    params,
+    searchParams,
   ]);
-  const { id } = await params;
-  const { edit } = await searchParams;
 
   const supabase = await createClient();
   const { data } = await supabase
@@ -34,13 +32,11 @@ export default async function ApplicationDetailPage({
 
   const beneficiary = data as Beneficiary;
 
-  let signedPhotoUrl: string | null = null;
-  if (beneficiary.photo_path) {
-    const { data: signedData } = await supabase.storage
-      .from("beneficiary-photos")
-      .createSignedUrl(beneficiary.photo_path, 3600);
-    signedPhotoUrl = signedData?.signedUrl ?? null;
-  }
+  const signedPhotoPromise = beneficiary.photo_path
+    ? supabase.storage
+        .from("beneficiary-photos")
+        .createSignedUrl(beneficiary.photo_path, 3600)
+    : Promise.resolve({ data: null });
 
   if (profile.role === "super_admin") {
     const enteredByAdmin =
@@ -60,12 +56,16 @@ export default async function ApplicationDetailPage({
         edit === "1");
 
     if (openInEditForm) {
-      const teamLeaders = await getActiveTeamLeaders(supabase);
+      const [signedPhotoResult, teamLeaders] = await Promise.all([
+        signedPhotoPromise,
+        getActiveTeamLeaders(supabase),
+      ]);
+
       return (
         <ApplicationForm
           userId={String(profile.id)}
           initialData={beneficiary}
-          initialSignedPhotoUrl={signedPhotoUrl}
+          initialSignedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
           isSuperAdmin
           teamLeaders={teamLeaders}
           enteredByAdmin={enteredByAdmin}
@@ -78,61 +78,88 @@ export default async function ApplicationDetailPage({
       );
     }
 
-    let district: District | null = null;
-    if (beneficiary.district_id != null) {
-      const districtIdNum = Number(beneficiary.district_id);
-      if (Number.isInteger(districtIdNum) && districtIdNum > 0) {
-        const { data: districtRow } = await supabase
-          .from("districts")
-          .select("id, name, code")
-          .eq("id", districtIdNum)
-          .maybeSingle();
-        district = (districtRow as District | null) ?? null;
-      }
-    }
+    const districtIdNum =
+      beneficiary.district_id != null ? Number(beneficiary.district_id) : null;
+    const validDistrictId =
+      districtIdNum != null &&
+      Number.isInteger(districtIdNum) &&
+      districtIdNum > 0
+        ? districtIdNum
+        : null;
 
-    let creator: Pick<Profile, "id" | "full_name" | "phone" | "email"> | null =
-      null;
-    if (beneficiary.created_by) {
-      const { data: creatorRow } = await supabase
-        .from("profiles")
-        .select("id, full_name, phone, email")
-        .eq("id", String(beneficiary.created_by))
-        .maybeSingle();
-      creator =
-        (creatorRow as Pick<
-          Profile,
-          "id" | "full_name" | "phone" | "email"
-        > | null) ?? null;
-    }
+    const relatedProfileIds = Array.from(
+      new Set(
+        [beneficiary.created_by, beneficiary.team_leader_id]
+          .filter((val): val is string => Boolean(val))
+          .map((val) => String(val))
+      )
+    );
 
-    let leader: Pick<Profile, "id" | "full_name" | "team_code"> | null = null;
-    if (beneficiary.team_leader_id) {
-      const { data: leaderRow } = await supabase
-        .from("profiles")
-        .select("id, full_name, team_code")
-        .eq("id", String(beneficiary.team_leader_id))
-        .maybeSingle();
-      leader =
-        (leaderRow as Pick<
-          Profile,
-          "id" | "full_name" | "team_code"
-        > | null) ?? null;
-    }
+    const [signedPhotoResult, districtResult, profilesResult] =
+      await Promise.all([
+        signedPhotoPromise,
+        validDistrictId
+          ? supabase
+              .from("districts")
+              .select("id, name, code")
+              .eq("id", validDistrictId)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+        relatedProfileIds.length > 0
+          ? supabase
+              .from("profiles")
+              .select("id, full_name, phone, email, team_code")
+              .in("id", relatedProfileIds)
+          : Promise.resolve({
+              data: [] as Pick<
+                Profile,
+                "id" | "full_name" | "phone" | "email" | "team_code"
+              >[],
+            }),
+      ]);
+
+    const profileMap = new Map(
+      (profilesResult.data ?? []).map((p) => [String(p.id), p])
+    );
+
+    const creatorRow = beneficiary.created_by
+      ? profileMap.get(String(beneficiary.created_by)) ?? null
+      : null;
+    const leaderRow = beneficiary.team_leader_id
+      ? profileMap.get(String(beneficiary.team_leader_id)) ?? null
+      : null;
 
     return (
       <AdminApplicationReview
         beneficiary={beneficiary}
-        signedPhotoUrl={signedPhotoUrl}
-        district={district}
-        creator={creator}
-        leader={leader}
+        signedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
+        district={(districtResult.data as District | null) ?? null}
+        creator={
+          creatorRow
+            ? {
+                id: String(creatorRow.id),
+                full_name: String(creatorRow.full_name ?? ""),
+                phone: creatorRow.phone ?? null,
+                email: creatorRow.email ?? null,
+              }
+            : null
+        }
+        leader={
+          leaderRow
+            ? {
+                id: String(leaderRow.id),
+                full_name: String(leaderRow.full_name ?? ""),
+                team_code: leaderRow.team_code ?? null,
+              }
+            : null
+        }
         enteredByAdmin={enteredByAdmin}
         canEdit={canEditAsAdmin}
       />
     );
   }
 
+  const signedPhotoResult = await signedPhotoPromise;
   const isEditable =
     beneficiary.status === "draft" || beneficiary.status === "returned";
 
@@ -140,7 +167,7 @@ export default async function ApplicationDetailPage({
     <ApplicationForm
       userId={String(profile.id)}
       initialData={beneficiary}
-      initialSignedPhotoUrl={signedPhotoUrl}
+      initialSignedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
       readOnly={!isEditable}
     />
   );

@@ -6,7 +6,9 @@ export async function getActiveTeamLeaders(
 ): Promise<TeamLeaderOption[]> {
   const { data } = await supabase
     .from("profiles")
-    .select("*, district:districts(id, name, code)")
+    .select(
+      "id, full_name, team_code, district_id, is_active, district:districts(id, name, code)"
+    )
     .eq("role", "team_leader")
     .not("district_id", "is", null)
     .order("full_name", { ascending: true });

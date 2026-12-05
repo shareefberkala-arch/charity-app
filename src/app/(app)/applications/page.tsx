@@ -15,6 +15,9 @@ import type {
 } from "@/types/database";
 
 const PAGE_SIZE = 10;
+const LIST_BENEFICIARY_SELECT =
+  "id, full_name, phone, place, aid_type, photo_path, status, review_note, id_number, district_id, team_leader_id, created_by, created_at";
+
 const VALID_STATUSES: ReadonlySet<string> = new Set([
   "all",
   "draft",
@@ -62,19 +65,9 @@ export default async function ApplicationsPage({
     const from = (page - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
 
-    const { data: districtRows } = await supabase
-      .from("districts")
-      .select("id, name, code")
-      .order("name", { ascending: true });
-
-    const districts = (districtRows as District[]) ?? [];
-    const districtMap = new Map<number, District>(
-      districts.map((d) => [Number(d.id), d])
-    );
-
     let query = supabase
       .from("beneficiaries")
-      .select("*", { count: "exact" })
+      .select(LIST_BENEFICIARY_SELECT, { count: "exact" })
       .order("created_at", { ascending: false });
 
     if (currentStatus !== "all") {
@@ -92,8 +85,21 @@ export default async function ApplicationsPage({
       }
     }
 
-    const { data: rows, count } = await query.range(from, to);
-    const beneficiaries = (rows as Beneficiary[]) ?? [];
+    const [districtsResult, applicationsResult] = await Promise.all([
+      supabase
+        .from("districts")
+        .select("id, name, code")
+        .order("name", { ascending: true }),
+      query.range(from, to),
+    ]);
+
+    const districts = (districtsResult.data as District[]) ?? [];
+    const districtMap = new Map<number, District>(
+      districts.map((d) => [Number(d.id), d])
+    );
+
+    const beneficiaries = (applicationsResult.data as Beneficiary[]) ?? [];
+    const count = applicationsResult.count ?? 0;
 
     const photoPaths = Array.from(
       new Set(
@@ -102,19 +108,6 @@ export default async function ApplicationsPage({
           .filter((p): p is string => Boolean(p))
       )
     );
-
-    const signedUrlMap = new Map<string, string>();
-    if (photoPaths.length > 0) {
-      const { data: signedUrls } = await supabase.storage
-        .from("beneficiary-photos")
-        .createSignedUrls(photoPaths, 3600);
-
-      for (const entry of signedUrls ?? []) {
-        if (entry.path && entry.signedUrl) {
-          signedUrlMap.set(entry.path, entry.signedUrl);
-        }
-      }
-    }
 
     const profileIds = Array.from(
       new Set(
@@ -125,22 +118,44 @@ export default async function ApplicationsPage({
       )
     );
 
+    const [signedUrlsResult, relatedProfilesResult] = await Promise.all([
+      photoPaths.length > 0
+        ? supabase.storage
+            .from("beneficiary-photos")
+            .createSignedUrls(photoPaths, 3600)
+        : Promise.resolve({
+            data: [] as { path: string | null; signedUrl: string }[],
+          }),
+      profileIds.length > 0
+        ? supabase
+            .from("profiles")
+            .select("id, full_name, team_code")
+            .in("id", profileIds)
+        : Promise.resolve({
+            data: [] as {
+              id: string;
+              full_name: string;
+              team_code: string | null;
+            }[],
+          }),
+    ]);
+
+    const signedUrlMap = new Map<string, string>();
+    for (const entry of signedUrlsResult.data ?? []) {
+      if (entry.path && entry.signedUrl) {
+        signedUrlMap.set(entry.path, entry.signedUrl);
+      }
+    }
+
     const profileMap = new Map<
       string,
       { full_name: string; team_code: string | null }
     >();
-    if (profileIds.length > 0) {
-      const { data: relatedProfiles } = await supabase
-        .from("profiles")
-        .select("id, full_name, team_code")
-        .in("id", profileIds);
-
-      for (const p of relatedProfiles ?? []) {
-        profileMap.set(String(p.id), {
-          full_name: String(p.full_name ?? ""),
-          team_code: p.team_code ? String(p.team_code) : null,
-        });
-      }
+    for (const p of relatedProfilesResult.data ?? []) {
+      profileMap.set(String(p.id), {
+        full_name: String(p.full_name ?? ""),
+        team_code: p.team_code ? String(p.team_code) : null,
+      });
     }
 
     const adminItems: AdminApplicationListItem[] = beneficiaries.map((item) => {
@@ -174,7 +189,7 @@ export default async function ApplicationsPage({
       <AdminApplicationsList
         applications={adminItems}
         districts={districts}
-        totalCount={count ?? 0}
+        totalCount={count}
         page={page}
         pageSize={PAGE_SIZE}
         currentStatus={currentStatus}
@@ -188,7 +203,7 @@ export default async function ApplicationsPage({
 
   const { data: rows } = await supabase
     .from("beneficiaries")
-    .select("*")
+    .select(LIST_BENEFICIARY_SELECT)
     .order("created_at", { ascending: false });
 
   const beneficiaries = (rows as Beneficiary[]) ?? [];
@@ -201,39 +216,40 @@ export default async function ApplicationsPage({
     )
   );
 
-  const signedUrlMap = new Map<string, string>();
-  if (photoPaths.length > 0) {
-    const { data: signedUrls } = await supabase.storage
-      .from("beneficiary-photos")
-      .createSignedUrls(photoPaths, 3600);
+  const creatorIds = isLeader
+    ? Array.from(
+        new Set(
+          beneficiaries
+            .map((b) => b.created_by)
+            .filter((id): id is string => Boolean(id))
+            .map((id) => String(id))
+        )
+      )
+    : [];
 
-    for (const entry of signedUrls ?? []) {
-      if (entry.path && entry.signedUrl) {
-        signedUrlMap.set(entry.path, entry.signedUrl);
-      }
+  const [signedUrlsResult, creatorsResult] = await Promise.all([
+    photoPaths.length > 0
+      ? supabase.storage
+          .from("beneficiary-photos")
+          .createSignedUrls(photoPaths, 3600)
+      : Promise.resolve({
+          data: [] as { path: string | null; signedUrl: string }[],
+        }),
+    creatorIds.length > 0
+      ? supabase.from("profiles").select("id, full_name").in("id", creatorIds)
+      : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+  ]);
+
+  const signedUrlMap = new Map<string, string>();
+  for (const entry of signedUrlsResult.data ?? []) {
+    if (entry.path && entry.signedUrl) {
+      signedUrlMap.set(entry.path, entry.signedUrl);
     }
   }
 
   const creatorNameMap = new Map<string, string>();
-  if (isLeader && beneficiaries.length > 0) {
-    const creatorIds = Array.from(
-      new Set(
-        beneficiaries
-          .map((b) => b.created_by)
-          .filter((id): id is string => Boolean(id))
-      )
-    );
-
-    if (creatorIds.length > 0) {
-      const { data: creators } = await supabase
-        .from("profiles")
-        .select("id, full_name")
-        .in("id", creatorIds);
-
-      for (const creator of creators ?? []) {
-        creatorNameMap.set(String(creator.id), String(creator.full_name));
-      }
-    }
+  for (const creator of creatorsResult.data ?? []) {
+    creatorNameMap.set(String(creator.id), String(creator.full_name));
   }
 
   const listItems: BeneficiaryListItem[] = beneficiaries.map((item) => ({

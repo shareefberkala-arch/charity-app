@@ -10,7 +10,7 @@ export default async function NotificationsPage() {
   const supabase = await createClient();
   const { data } = await supabase
     .from("notifications")
-    .select("*")
+    .select("id, user_id, beneficiary_id, title, message, is_read, created_at")
     .eq("user_id", String(profile.id))
     .order("created_at", { ascending: false })
     .limit(100);

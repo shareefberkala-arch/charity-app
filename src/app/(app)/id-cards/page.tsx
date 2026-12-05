@@ -12,20 +12,13 @@ export default async function ApprovedIdCardsPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  await requireRole(["super_admin"]);
-
-  const params = await searchParams;
+  const [, params] = await Promise.all([
+    requireRole(["super_admin"]),
+    searchParams,
+  ]);
   const currentQuery = String(params.q ?? "").trim();
 
   const supabase = await createClient();
-
-  const { data: districtRows } = await supabase
-    .from("districts")
-    .select("id, name, code");
-
-  const districtMap = new Map<number, District>(
-    ((districtRows as District[]) ?? []).map((d) => [Number(d.id), d])
-  );
 
   let query = supabase
     .from("beneficiaries")
@@ -42,8 +35,16 @@ export default async function ApprovedIdCardsPage({
     }
   }
 
-  const { data: rows } = await query;
-  const approvedList = (rows as Beneficiary[]) ?? [];
+  const [districtsResult, approvedResult] = await Promise.all([
+    supabase.from("districts").select("id, name, code"),
+    query,
+  ]);
+
+  const districtMap = new Map<number, District>(
+    ((districtsResult.data as District[]) ?? []).map((d) => [Number(d.id), d])
+  );
+
+  const approvedList = (approvedResult.data as Beneficiary[]) ?? [];
 
   const items: ApprovedCardListItem[] = approvedList.map((row) => {
     const dist =
