@@ -14,14 +14,16 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { createClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { getNavItemsForRole, type NavIconName } from "@/lib/navigation";
-import type { Profile } from "@/types/database";
+import type { NotificationItem, Profile } from "@/types/database";
 
 interface AppShellProps {
   profile: Profile;
   requiresMfaSetup: boolean;
+  initialNotifications: NotificationItem[];
   children: React.ReactNode;
 }
 
@@ -51,6 +53,7 @@ function NavIcon({
 export function AppShell({
   profile,
   requiresMfaSetup,
+  initialNotifications,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -150,6 +153,30 @@ export function AppShell({
 
       {/* Main Content Column */}
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* Desktop Top Header */}
+        <header className="hidden md:sticky md:top-0 md:z-20 md:flex md:h-16 md:items-center md:justify-between md:border-b md:border-slate-200 md:bg-white md:px-6">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-slate-900">
+              {profile.full_name}
+            </p>
+            <p className="truncate text-xs text-slate-500">
+              {t.roles[profile.role]}
+              {profile.district
+                ? ` · ${profile.district.name} (${profile.district.code})`
+                : ""}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {!requiresMfaSetup && (
+              <NotificationBell
+                userId={String(profile.id)}
+                initialNotifications={initialNotifications}
+              />
+            )}
+          </div>
+        </header>
+
         {/* Mobile Top Bar */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:hidden">
           <div className="flex min-w-0 items-center gap-2">
@@ -167,6 +194,12 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-1">
+            {!requiresMfaSetup && (
+              <NotificationBell
+                userId={String(profile.id)}
+                initialNotifications={initialNotifications}
+              />
+            )}
             <Link
               href="/security"
               aria-label={t.nav.security}

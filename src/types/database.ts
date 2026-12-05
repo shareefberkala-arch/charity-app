@@ -48,6 +48,17 @@ export interface Beneficiary {
   district_id: number | null;
   team_leader_id: string | null;
   created_by: string;
+  approved_at?: string | null;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  user_id: string;
+  beneficiary_id?: string | null;
+  title?: string | null;
+  message?: string | null;
+  is_read: boolean;
+  created_at: string;
 }
