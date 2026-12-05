@@ -3,8 +3,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { AlertTriangle, CreditCard, Printer, Search } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Printer,
+} from "lucide-react";
+import { BeneficiaryFilterBar } from "@/components/applications/BeneficiaryFilterBar";
+import {
+  buildFilterQueryString,
+  type BeneficiaryListFilters,
+  type FilterTeamOption,
+} from "@/lib/applications/filters";
 import { t } from "@/lib/i18n";
+import type { District } from "@/types/database";
 
 const MAX_BULK_CARDS = 20;
 
@@ -19,7 +32,12 @@ export interface ApprovedCardListItem {
 
 interface ApprovedIdCardsListProps {
   items: ApprovedCardListItem[];
-  currentQuery: string;
+  districts: District[];
+  teamOptions: FilterTeamOption[];
+  aidTypes: string[];
+  totalCount: number;
+  pageSize: number;
+  filters: BeneficiaryListFilters;
 }
 
 function formatDate(iso: string | null): string {
@@ -31,15 +49,20 @@ function formatDate(iso: string | null): string {
 
 export function ApprovedIdCardsList({
   items,
-  currentQuery,
+  districts,
+  teamOptions,
+  aidTypes,
+  totalCount,
+  pageSize,
+  filters,
 }: ApprovedIdCardsListProps) {
   const router = useRouter();
-  const [search, setSearch] = useState(currentQuery);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [limitWarning, setLimitWarning] = useState(false);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const pageIds = useMemo(() => items.map((item) => item.id), [items]);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   const allOnPageSelected =
     pageIds.length > 0 &&
@@ -83,19 +106,12 @@ export function ApprovedIdCardsList({
     router.push(`/id-cards/print?ids=${encodeURIComponent(idsParam)}`);
   }
 
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const clean = String(search ?? "").trim();
-    if (clean) {
-      router.push(`/id-cards?q=${encodeURIComponent(clean)}`);
-    } else {
-      router.push("/id-cards");
-    }
-  }
-
-  function handleClear() {
-    setSearch("");
-    router.push("/id-cards");
+  function goToPage(nextPage: number) {
+    const qs = buildFilterQueryString(
+      { ...filters, page: nextPage },
+      { includeStatus: false, includePage: true }
+    );
+    router.push(qs ? `/id-cards?${qs}` : "/id-cards");
   }
 
   return (
@@ -130,39 +146,16 @@ export function ApprovedIdCardsList({
         </div>
       )}
 
-      <form
-        onSubmit={handleSearchSubmit}
-        className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row"
-      >
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.idCards.searchPlaceholder}
-            className="min-h-12 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
-          />
-        </div>
-
-        <div className="flex gap-2">
-          <button
-            type="submit"
-            className="min-h-12 flex-1 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 sm:flex-none"
-          >
-            {t.idCards.searchButton}
-          </button>
-          {currentQuery && (
-            <button
-              type="button"
-              onClick={handleClear}
-              className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {t.idCards.clearSearch}
-            </button>
-          )}
-        </div>
-      </form>
+      <BeneficiaryFilterBar
+        basePath="/id-cards"
+        role="super_admin"
+        filters={filters}
+        districts={districts}
+        teamOptions={teamOptions}
+        aidTypes={aidTypes}
+        showStatusFilter={false}
+        includeIdSort
+      />
 
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
@@ -196,7 +189,9 @@ export function ApprovedIdCardsList({
                 <div
                   key={item.id}
                   className={`space-y-3 rounded-2xl border bg-white p-4 shadow-sm transition ${
-                    checked ? "border-emerald-500 ring-1 ring-emerald-500/30" : "border-slate-200"
+                    checked
+                      ? "border-emerald-500 ring-1 ring-emerald-500/30"
+                      : "border-slate-200"
                   }`}
                 >
                   <div className="flex items-start gap-3">
@@ -306,6 +301,39 @@ export function ApprovedIdCardsList({
             </table>
           </div>
         </>
+      )}
+
+      {totalCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <p className="text-sm text-slate-600">
+            {t.adminReview.showingPage}{" "}
+            <span className="font-semibold text-slate-900">{filters.page}</span>{" "}
+            {t.adminReview.ofPages}{" "}
+            <span className="font-semibold text-slate-900">{totalPages}</span>{" "}
+            ({totalCount} {t.adminReview.totalRecords})
+          </p>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={filters.page <= 1}
+              onClick={() => goToPage(filters.page - 1)}
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              {t.adminReview.previousPage}
+            </button>
+            <button
+              type="button"
+              disabled={filters.page >= totalPages}
+              onClick={() => goToPage(filters.page + 1)}
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {t.adminReview.nextPage}
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

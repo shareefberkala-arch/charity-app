@@ -2,21 +2,25 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   FilePlus2,
   MapPin,
   Phone,
-  Search,
   ShieldCheck,
   User,
   Users,
 } from "lucide-react";
+import { BeneficiaryFilterBar } from "@/components/applications/BeneficiaryFilterBar";
 import { StatusBadge } from "@/components/applications/StatusBadge";
+import {
+  buildFilterQueryString,
+  type BeneficiaryListFilters,
+  type FilterTeamOption,
+} from "@/lib/applications/filters";
 import { t } from "@/lib/i18n";
-import type { Beneficiary, BeneficiaryStatus, District } from "@/types/database";
+import type { Beneficiary, District } from "@/types/database";
 
 export interface AdminApplicationListItem extends Beneficiary {
   signedPhotoUrl: string | null;
@@ -30,73 +34,31 @@ export interface AdminApplicationListItem extends Beneficiary {
 interface AdminApplicationsListProps {
   applications: AdminApplicationListItem[];
   districts: District[];
+  teamOptions: FilterTeamOption[];
+  aidTypes: string[];
   totalCount: number;
-  page: number;
   pageSize: number;
-  currentStatus: string;
-  currentDistrict: string;
-  currentQuery: string;
+  filters: BeneficiaryListFilters;
 }
-
-const STATUS_OPTIONS: Array<BeneficiaryStatus | "all"> = [
-  "submitted",
-  "returned",
-  "approved",
-  "rejected",
-  "draft",
-  "all",
-];
 
 export function AdminApplicationsList({
   applications,
   districts,
+  teamOptions,
+  aidTypes,
   totalCount,
-  page,
   pageSize,
-  currentStatus,
-  currentDistrict,
-  currentQuery,
+  filters,
 }: AdminApplicationsListProps) {
   const router = useRouter();
-  const [searchInput, setSearchInput] = useState(currentQuery);
-
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
-  function navigateWithParams(overrides: {
-    status?: string;
-    district?: string;
-    q?: string;
-    page?: number;
-  }) {
-    const params = new URLSearchParams();
-    const nextStatus = overrides.status ?? currentStatus;
-    const nextDistrict = overrides.district ?? currentDistrict;
-    const nextQuery =
-      overrides.q !== undefined ? overrides.q : currentQuery;
-    const nextPage = overrides.page ?? 1;
-
-    params.set("status", nextStatus);
-    if (nextDistrict && nextDistrict !== "all") {
-      params.set("district", nextDistrict);
-    }
-    if (String(nextQuery).trim()) {
-      params.set("q", String(nextQuery).trim());
-    }
-    if (nextPage > 1) {
-      params.set("page", String(nextPage));
-    }
-
-    router.push(`/applications?${params.toString()}`);
-  }
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    navigateWithParams({ q: searchInput, page: 1 });
-  }
-
-  function handleReset() {
-    setSearchInput("");
-    router.push("/applications?status=submitted");
+  function goToPage(nextPage: number) {
+    const qs = buildFilterQueryString(
+      { ...filters, page: nextPage },
+      { includeStatus: true, includePage: true }
+    );
+    router.push(qs ? `/applications?${qs}` : "/applications");
   }
 
   return (
@@ -120,84 +82,18 @@ export function AdminApplicationsList({
         </Link>
       </div>
 
-      {/* Status Pills */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {STATUS_OPTIONS.map((status) => {
-          const active = currentStatus === status;
-          const label =
-            status === "all"
-              ? t.applications.allStatuses
-              : t.applications.statuses[status];
+      <BeneficiaryFilterBar
+        basePath="/applications"
+        role="super_admin"
+        filters={filters}
+        districts={districts}
+        teamOptions={teamOptions}
+        aidTypes={aidTypes}
+        showStatusFilter
+        defaultStatus="submitted"
+        includeIdSort
+      />
 
-          return (
-            <button
-              key={status}
-              type="button"
-              onClick={() => navigateWithParams({ status, page: 1 })}
-              className={`min-h-10 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition ${
-                active
-                  ? "border-emerald-600 bg-emerald-600 text-white"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search & District Filter */}
-      <form
-        onSubmit={handleSearchSubmit}
-        className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_220px_auto]"
-      >
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t.applications.searchPlaceholder}
-            className="min-h-12 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
-          />
-        </div>
-
-        <select
-          aria-label={t.adminReview.filterDistrictLabel}
-          value={currentDistrict}
-          onChange={(e) =>
-            navigateWithParams({ district: e.target.value, page: 1 })
-          }
-          className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
-        >
-          <option value="all">{t.adminReview.allDistricts}</option>
-          {districts.map((d) => (
-            <option key={d.id} value={String(d.id)}>
-              {d.name} ({d.code})
-            </option>
-          ))}
-        </select>
-
-        <div className="flex gap-2">
-          <button
-            type="submit"
-            className="min-h-12 flex-1 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 sm:flex-none"
-          >
-            {t.adminReview.applyFilters}
-          </button>
-          {(currentQuery || currentDistrict !== "all") && (
-            <button
-              type="button"
-              onClick={handleReset}
-              className="min-h-12 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {t.adminReview.resetFilters}
-            </button>
-          )}
-        </div>
-      </form>
-
-      {/* Applications List */}
       {applications.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
           {t.applications.emptyState}
@@ -287,7 +183,7 @@ export function AdminApplicationsList({
                 )}
 
               <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
-                <span className="font-semibold text-slate-700">
+                <span className="font-mono font-semibold text-slate-700">
                   {item.id_number ?? ""}
                 </span>
                 <span className="font-semibold text-emerald-700">
@@ -304,12 +200,11 @@ export function AdminApplicationsList({
         </div>
       )}
 
-      {/* Server-side Pagination */}
       {totalCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <p className="text-sm text-slate-600">
             {t.adminReview.showingPage}{" "}
-            <span className="font-semibold text-slate-900">{page}</span>{" "}
+            <span className="font-semibold text-slate-900">{filters.page}</span>{" "}
             {t.adminReview.ofPages}{" "}
             <span className="font-semibold text-slate-900">{totalPages}</span>{" "}
             ({totalCount} {t.adminReview.totalRecords})
@@ -318,8 +213,8 @@ export function AdminApplicationsList({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={page <= 1}
-              onClick={() => navigateWithParams({ page: page - 1 })}
+              disabled={filters.page <= 1}
+              onClick={() => goToPage(filters.page - 1)}
               className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -327,8 +222,8 @@ export function AdminApplicationsList({
             </button>
             <button
               type="button"
-              disabled={page >= totalPages}
-              onClick={() => navigateWithParams({ page: page + 1 })}
+              disabled={filters.page >= totalPages}
+              onClick={() => goToPage(filters.page + 1)}
               className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {t.adminReview.nextPage}

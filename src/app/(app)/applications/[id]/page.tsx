@@ -1,10 +1,69 @@
 import { notFound } from "next/navigation";
 import { AdminApplicationReview } from "@/components/applications/AdminApplicationReview";
+import { AidHistorySection } from "@/components/applications/AidHistorySection";
 import { ApplicationForm } from "@/components/applications/ApplicationForm";
 import { getActiveTeamLeaders } from "@/lib/applications/leaders";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import type { Beneficiary, District, Profile } from "@/types/database";
+import type {
+  AidRecordItem,
+  Beneficiary,
+  District,
+  Profile,
+} from "@/types/database";
+
+async function loadAidHistory(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  beneficiaryId: string
+): Promise<AidRecordItem[]> {
+  const { data: rows } = await supabase
+    .from("aid_records")
+    .select("*")
+    .eq("beneficiary_id", beneficiaryId)
+    .order("created_at", { ascending: false });
+
+  const rawRows = (rows as Record<string, unknown>[] | null) ?? [];
+  if (rawRows.length === 0) return [];
+
+  const giverIds = Array.from(
+    new Set(
+      rawRows
+        .map((r) => r.given_by)
+        .filter((id): id is string => Boolean(id))
+        .map((id) => String(id))
+    )
+  );
+
+  const giverMap = new Map<string, string>();
+  if (giverIds.length > 0) {
+    const { data: givers } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", giverIds);
+
+    for (const g of givers ?? []) {
+      giverMap.set(String(g.id), String(g.full_name ?? ""));
+    }
+  }
+
+  return rawRows.map((row) => {
+    const givenById = row.given_by ? String(row.given_by) : null;
+    const rawDate =
+      row.given_date ?? row.aid_date ?? row.date ?? row.created_at ?? "";
+
+    return {
+      id: String(row.id),
+      beneficiary_id: String(row.beneficiary_id ?? beneficiaryId),
+      aid_type: String(row.aid_type ?? ""),
+      description: row.description != null ? String(row.description) : null,
+      amount: Number(row.amount ?? 0),
+      date: String(rawDate),
+      given_by: givenById,
+      given_by_name: givenById ? giverMap.get(givenById) ?? null : null,
+      created_at: row.created_at != null ? String(row.created_at) : undefined,
+    };
+  });
+}
 
 export default async function ApplicationDetailPage({
   params,
@@ -31,12 +90,17 @@ export default async function ApplicationDetailPage({
   }
 
   const beneficiary = data as Beneficiary;
+  const isApproved = beneficiary.status === "approved";
 
   const signedPhotoPromise = beneficiary.photo_path
     ? supabase.storage
         .from("beneficiary-photos")
         .createSignedUrl(beneficiary.photo_path, 3600)
     : Promise.resolve({ data: null });
+
+  const aidHistoryPromise = isApproved
+    ? loadAidHistory(supabase, String(beneficiary.id))
+    : Promise.resolve([] as AidRecordItem[]);
 
   if (profile.role === "super_admin") {
     const enteredByAdmin =
@@ -95,7 +159,7 @@ export default async function ApplicationDetailPage({
       )
     );
 
-    const [signedPhotoResult, districtResult, profilesResult] =
+    const [signedPhotoResult, districtResult, profilesResult, aidRecords] =
       await Promise.all([
         signedPhotoPromise,
         validDistrictId
@@ -116,6 +180,7 @@ export default async function ApplicationDetailPage({
                 "id" | "full_name" | "phone" | "email" | "team_code"
               >[],
             }),
+        aidHistoryPromise,
       ]);
 
     const profileMap = new Map(
@@ -130,48 +195,71 @@ export default async function ApplicationDetailPage({
       : null;
 
     return (
-      <AdminApplicationReview
-        beneficiary={beneficiary}
-        signedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
-        district={(districtResult.data as District | null) ?? null}
-        creator={
-          creatorRow
-            ? {
-                id: String(creatorRow.id),
-                full_name: String(creatorRow.full_name ?? ""),
-                phone: creatorRow.phone ?? null,
-                email: creatorRow.email ?? null,
-              }
-            : null
-        }
-        leader={
-          leaderRow
-            ? {
-                id: String(leaderRow.id),
-                full_name: String(leaderRow.full_name ?? ""),
-                team_code: leaderRow.team_code ?? null,
-              }
-            : null
-        }
-        enteredByAdmin={enteredByAdmin}
-        canEdit={canEditAsAdmin}
-      />
+      <div className="space-y-6">
+        <AdminApplicationReview
+          beneficiary={beneficiary}
+          signedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
+          district={(districtResult.data as District | null) ?? null}
+          creator={
+            creatorRow
+              ? {
+                  id: String(creatorRow.id),
+                  full_name: String(creatorRow.full_name ?? ""),
+                  phone: creatorRow.phone ?? null,
+                  email: creatorRow.email ?? null,
+                }
+              : null
+          }
+          leader={
+            leaderRow
+              ? {
+                  id: String(leaderRow.id),
+                  full_name: String(leaderRow.full_name ?? ""),
+                  team_code: leaderRow.team_code ?? null,
+                }
+              : null
+          }
+          enteredByAdmin={enteredByAdmin}
+          canEdit={canEditAsAdmin}
+        />
+
+        {isApproved && (
+          <AidHistorySection
+            beneficiaryId={String(beneficiary.id)}
+            defaultAidType={String(beneficiary.aid_type ?? "")}
+            initialRecords={aidRecords}
+            canAddRecord
+          />
+        )}
+      </div>
     );
   }
 
-  const signedPhotoResult = await signedPhotoPromise;
+  const [signedPhotoResult, aidRecords] = await Promise.all([
+    signedPhotoPromise,
+    aidHistoryPromise,
+  ]);
   const isEditable =
     beneficiary.status === "draft" || beneficiary.status === "returned";
 
   return (
-    <ApplicationForm
-      userId={String(profile.id)}
-      initialData={beneficiary}
-      initialSignedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
-      readOnly={!isEditable}
-      canViewIdCard={
-        profile.role === "team_leader" && beneficiary.status === "approved"
-      }
-    />
+    <div className="space-y-6">
+      <ApplicationForm
+        userId={String(profile.id)}
+        initialData={beneficiary}
+        initialSignedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
+        readOnly={!isEditable}
+        canViewIdCard={profile.role === "team_leader" && isApproved}
+      />
+
+      {isApproved && (
+        <AidHistorySection
+          beneficiaryId={String(beneficiary.id)}
+          defaultAidType={String(beneficiary.aid_type ?? "")}
+          initialRecords={aidRecords}
+          canAddRecord={profile.role === "team_leader"}
+        />
+      )}
+    </div>
   );
 }

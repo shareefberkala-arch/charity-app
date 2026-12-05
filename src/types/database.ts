@@ -58,6 +58,7 @@ export interface Beneficiary {
   district_id: number | null;
   team_leader_id: string | null;
   created_by: string;
+  submitted_at?: string | null;
   approved_at?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -79,4 +80,16 @@ export interface NotificationItem {
   message?: string | null;
   is_read: boolean;
   created_at: string;
+}
+
+export interface AidRecordItem {
+  id: string;
+  beneficiary_id: string;
+  aid_type: string;
+  description: string | null;
+  amount: number;
+  date: string;
+  given_by: string | null;
+  given_by_name: string | null;
+  created_at?: string;
 }

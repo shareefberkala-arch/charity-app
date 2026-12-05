@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { t } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
+import type { AidRecordItem } from "@/types/database";
 
 export interface ApproveResult {
   ok: boolean;
@@ -112,4 +113,133 @@ export async function reviewBeneficiaryAction(
   revalidatePath(`/applications/${cleanId}`);
 
   return { ok: true };
+}
+
+export interface AddAidRecordInput {
+  beneficiaryId: string;
+  date: string;
+  aidType: string;
+  description: string;
+  amount: number | string;
+}
+
+export interface AddAidRecordResult {
+  ok: boolean;
+  record?: AidRecordItem;
+  error?: string;
+}
+
+export async function addAidRecordAction(
+  input: AddAidRecordInput
+): Promise<AddAidRecordResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: t.app.unexpectedError };
+  }
+
+  const { data: callerProfile } = await supabase
+    .from("profiles")
+    .select("id, full_name, role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (
+    !callerProfile ||
+    (callerProfile.role !== "super_admin" &&
+      callerProfile.role !== "team_leader")
+  ) {
+    return { ok: false, error: t.app.unexpectedError };
+  }
+
+  const beneficiaryId = String(input.beneficiaryId ?? "").trim();
+  const cleanDate = String(input.date ?? "").trim();
+  const cleanAidType = String(input.aidType ?? "").trim();
+  const cleanDescription = String(input.description ?? "").trim();
+  const parsedAmount = Number(String(input.amount ?? "").trim());
+
+  if (!beneficiaryId || !/^\d{4}-\d{2}-\d{2}$/.test(cleanDate) || !cleanAidType) {
+    return { ok: false, error: t.app.requiredField };
+  }
+  if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
+    return { ok: false, error: t.aidRecords.invalidAmount };
+  }
+
+  const { data: beneficiary } = await supabase
+    .from("beneficiaries")
+    .select("id, status")
+    .eq("id", beneficiaryId)
+    .maybeSingle();
+
+  if (!beneficiary || beneficiary.status !== "approved") {
+    return { ok: false, error: t.idCards.notApprovedBody };
+  }
+
+  const dateColumnCandidates = ["given_date", "aid_date", "date"] as const;
+  let insertedRow: Record<string, unknown> | null = null;
+  let lastError: { code?: string; message?: string } | null = null;
+
+  for (const dateCol of dateColumnCandidates) {
+    const { data, error } = await supabase
+      .from("aid_records")
+      .insert({
+        beneficiary_id: beneficiaryId,
+        aid_type: cleanAidType,
+        description: cleanDescription || null,
+        amount: parsedAmount,
+        [dateCol]: cleanDate,
+        given_by: String(user.id),
+      })
+      .select("*")
+      .single();
+
+    if (!error && data) {
+      insertedRow = data as Record<string, unknown>;
+      lastError = null;
+      break;
+    }
+
+    lastError = error;
+    const isMissingColumn =
+      error?.code === "PGRST204" ||
+      error?.code === "42703" ||
+      String(error?.message ?? "").includes(dateCol);
+    if (!isMissingColumn) {
+      break;
+    }
+  }
+
+  if (!insertedRow) {
+    return {
+      ok: false,
+      error: lastError?.message || t.app.unexpectedError,
+    };
+  }
+
+  revalidatePath(`/applications/${beneficiaryId}`);
+
+  return {
+    ok: true,
+    record: {
+      id: String(insertedRow.id),
+      beneficiary_id: beneficiaryId,
+      aid_type: String(insertedRow.aid_type ?? cleanAidType),
+      description:
+        insertedRow.description != null ? String(insertedRow.description) : null,
+      amount: Number(insertedRow.amount ?? parsedAmount),
+      date: String(
+        insertedRow.given_date ??
+          insertedRow.aid_date ??
+          insertedRow.date ??
+          cleanDate
+      ),
+      given_by: String(insertedRow.given_by ?? user.id),
+      given_by_name: String(callerProfile.full_name ?? ""),
+      created_at:
+        insertedRow.created_at != null ? String(insertedRow.created_at) : undefined,
+    },
+  };
 }

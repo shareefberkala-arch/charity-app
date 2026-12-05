@@ -1,18 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
+  ChevronLeft,
+  ChevronRight,
   FilePlus2,
   MapPin,
   Phone,
-  Search,
   User,
   Users,
 } from "lucide-react";
+import { BeneficiaryFilterBar } from "@/components/applications/BeneficiaryFilterBar";
 import { StatusBadge } from "@/components/applications/StatusBadge";
+import {
+  buildFilterQueryString,
+  type BeneficiaryListFilters,
+  type FilterTeamOption,
+} from "@/lib/applications/filters";
 import { t } from "@/lib/i18n";
-import type { Beneficiary, BeneficiaryStatus } from "@/types/database";
+import type { Beneficiary, UserRole } from "@/types/database";
 
 export interface BeneficiaryListItem extends Beneficiary {
   signedPhotoUrl: string | null;
@@ -21,41 +28,34 @@ export interface BeneficiaryListItem extends Beneficiary {
 
 interface ApplicationsListProps {
   applications: BeneficiaryListItem[];
-  isLeader: boolean;
+  role: UserRole;
+  teamOptions: FilterTeamOption[];
+  aidTypes: string[];
+  totalCount: number;
+  pageSize: number;
+  filters: BeneficiaryListFilters;
 }
-
-const STATUS_FILTERS: Array<"all" | BeneficiaryStatus> = [
-  "all",
-  "draft",
-  "returned",
-  "submitted",
-  "approved",
-  "rejected",
-];
 
 export function ApplicationsList({
   applications,
-  isLeader,
+  role,
+  teamOptions,
+  aidTypes,
+  totalCount,
+  pageSize,
+  filters,
 }: ApplicationsListProps) {
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | BeneficiaryStatus>(
-    "all"
-  );
+  const router = useRouter();
+  const isLeader = role === "team_leader";
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
-  const filtered = useMemo(() => {
-    const query = String(search ?? "").trim().toLowerCase();
-
-    return applications.filter((item) => {
-      if (statusFilter !== "all" && item.status !== statusFilter) {
-        return false;
-      }
-      if (!query) return true;
-
-      const name = String(item.full_name ?? "").toLowerCase();
-      const phone = String(item.phone ?? "").toLowerCase();
-      return name.includes(query) || phone.includes(query);
-    });
-  }, [applications, search, statusFilter]);
+  function goToPage(nextPage: number) {
+    const qs = buildFilterQueryString(
+      { ...filters, page: nextPage },
+      { includeStatus: true, includePage: true }
+    );
+    router.push(qs ? `/applications?${qs}` : "/applications");
+  }
 
   return (
     <div className="space-y-5">
@@ -80,56 +80,24 @@ export function ApplicationsList({
         </Link>
       </div>
 
-      {/* Search & Status Filters */}
-      <div className="space-y-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.applications.searchPlaceholder}
-            className="min-h-12 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
-          />
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {STATUS_FILTERS.map((status) => {
-            const active = statusFilter === status;
-            const label =
-              status === "all"
-                ? t.applications.allStatuses
-                : t.applications.statuses[status];
-
-            return (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`min-h-10 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition ${
-                  active
-                    ? "border-emerald-600 bg-emerald-600 text-white"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <BeneficiaryFilterBar
+        basePath="/applications"
+        role={role}
+        filters={filters}
+        teamOptions={teamOptions}
+        aidTypes={aidTypes}
+        showStatusFilter
+        defaultStatus="all"
+        includeIdSort
+      />
 
       {applications.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
           {t.applications.emptyState}
         </div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-          {t.applications.emptySearch}
-        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {filtered.map((item) => {
+          {applications.map((item) => {
             const isEditable =
               item.status === "draft" || item.status === "returned";
 
@@ -204,7 +172,7 @@ export function ApplicationsList({
                   )}
 
                 <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
-                  <span className="font-medium text-slate-500">
+                  <span className="font-mono font-medium text-slate-500">
                     {item.id_number ? item.id_number : ""}
                   </span>
                   <span className="font-semibold text-emerald-700">
@@ -216,6 +184,39 @@ export function ApplicationsList({
               </Link>
             );
           })}
+        </div>
+      )}
+
+      {totalCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <p className="text-sm text-slate-600">
+            {t.adminReview.showingPage}{" "}
+            <span className="font-semibold text-slate-900">{filters.page}</span>{" "}
+            {t.adminReview.ofPages}{" "}
+            <span className="font-semibold text-slate-900">{totalPages}</span>{" "}
+            ({totalCount} {t.adminReview.totalRecords})
+          </p>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={filters.page <= 1}
+              onClick={() => goToPage(filters.page - 1)}
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              {t.adminReview.previousPage}
+            </button>
+            <button
+              type="button"
+              disabled={filters.page >= totalPages}
+              onClick={() => goToPage(filters.page + 1)}
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {t.adminReview.nextPage}
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
     </div>

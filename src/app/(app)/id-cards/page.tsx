@@ -2,49 +2,93 @@ import {
   ApprovedIdCardsList,
   type ApprovedCardListItem,
 } from "@/components/id-cards/ApprovedIdCardsList";
+import {
+  APPLICATIONS_PAGE_SIZE,
+  applyBeneficiaryFilters,
+  parseBeneficiaryFilters,
+  type FilterTeamOption,
+} from "@/lib/applications/filters";
 import { requireRole } from "@/lib/auth/session";
 import { t } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import type { Beneficiary, District } from "@/types/database";
+import type { Beneficiary, District, Profile } from "@/types/database";
 
 export default async function ApprovedIdCardsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [, params] = await Promise.all([
+  const [, rawParams] = await Promise.all([
     requireRole(["super_admin"]),
     searchParams,
   ]);
-  const currentQuery = String(params.q ?? "").trim();
+
+  const filters = parseBeneficiaryFilters(rawParams, {
+    defaultStatus: "approved",
+    fixedStatus: "approved",
+  });
+
+  const from = (filters.page - 1) * APPLICATIONS_PAGE_SIZE;
+  const to = from + APPLICATIONS_PAGE_SIZE - 1;
 
   const supabase = await createClient();
 
-  let query = supabase
+  const baseQuery = supabase
     .from("beneficiaries")
-    .select("*")
-    .eq("status", "approved")
-    .order("created_at", { ascending: false });
+    .select("*", { count: "exact" });
+  const filteredQuery = applyBeneficiaryFilters(
+    baseQuery,
+    filters,
+    "super_admin"
+  ).range(from, to);
 
-  if (currentQuery) {
-    const safeSearch = currentQuery.replace(/[,()%]/g, "").trim();
-    if (safeSearch) {
-      query = query.or(
-        `id_number.ilike.%${safeSearch}%,full_name.ilike.%${safeSearch}%,phone.ilike.%${safeSearch}%`
-      );
-    }
-  }
+  const [districtsResult, approvedResult, leadersResult, aidTypesResult] =
+    await Promise.all([
+      supabase
+        .from("districts")
+        .select("id, name, code")
+        .order("name", { ascending: true }),
+      filteredQuery,
+      supabase
+        .from("profiles")
+        .select(
+          "id, full_name, team_code, district:districts(id, name, code)"
+        )
+        .eq("role", "team_leader")
+        .order("full_name", { ascending: true }),
+      supabase
+        .from("beneficiaries")
+        .select("aid_type")
+        .eq("status", "approved")
+        .limit(1000),
+    ]);
 
-  const [districtsResult, approvedResult] = await Promise.all([
-    supabase.from("districts").select("id, name, code"),
-    query,
-  ]);
-
+  const districts = (districtsResult.data as District[]) ?? [];
   const districtMap = new Map<number, District>(
-    ((districtsResult.data as District[]) ?? []).map((d) => [Number(d.id), d])
+    districts.map((d) => [Number(d.id), d])
   );
 
+  const teamOptions: FilterTeamOption[] = (
+    (leadersResult.data as unknown as Profile[]) ?? []
+  ).map((p) => {
+    const distCode = p.district?.code ? String(p.district.code) : "";
+    const teamCode = p.team_code ? String(p.team_code) : "";
+    const suffix = [distCode, teamCode].filter(Boolean).join(" - ");
+    return {
+      id: String(p.id),
+      label: suffix ? `${p.full_name} (${suffix})` : String(p.full_name),
+    };
+  });
+
+  const aidTypesSet = new Set<string>(t.applications.aidTypePresets);
+  for (const row of aidTypesResult.data ?? []) {
+    const val = String(row.aid_type ?? "").trim();
+    if (val) aidTypesSet.add(val);
+  }
+  const aidTypes = Array.from(aidTypesSet).sort((a, b) => a.localeCompare(b));
+
   const approvedList = (approvedResult.data as Beneficiary[]) ?? [];
+  const totalCount = approvedResult.count ?? 0;
 
   const items: ApprovedCardListItem[] = approvedList.map((row) => {
     const dist =
@@ -64,5 +108,15 @@ export default async function ApprovedIdCardsPage({
     };
   });
 
-  return <ApprovedIdCardsList items={items} currentQuery={currentQuery} />;
+  return (
+    <ApprovedIdCardsList
+      items={items}
+      districts={districts}
+      teamOptions={teamOptions}
+      aidTypes={aidTypes}
+      totalCount={totalCount}
+      pageSize={APPLICATIONS_PAGE_SIZE}
+      filters={filters}
+    />
+  );
 }
