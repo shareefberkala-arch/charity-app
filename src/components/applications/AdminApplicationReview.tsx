@@ -175,7 +175,7 @@ export function AdminApplicationReview({
           </div>
 
           <Link
-            href={`/id-cards/${beneficiary.id}`}
+            href={`/cards/${beneficiary.id}`}
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700"
           >
             <CreditCard className="h-4 w-4" />

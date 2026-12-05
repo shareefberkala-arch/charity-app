@@ -78,9 +78,9 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 md:flex">
+    <div className="min-h-screen bg-slate-50 md:flex print:block print:bg-white">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-r md:border-slate-200 md:bg-white">
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-r md:border-slate-200 md:bg-white print:hidden">
         <div className="flex h-16 items-center gap-2.5 border-b border-slate-200 px-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white">
             <ShieldCheck className="h-5 w-5" />
@@ -152,9 +152,9 @@ export function AppShell({
       </aside>
 
       {/* Main Content Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col print:block">
         {/* Desktop Top Header */}
-        <header className="hidden md:sticky md:top-0 md:z-20 md:flex md:h-16 md:items-center md:justify-between md:border-b md:border-slate-200 md:bg-white md:px-6">
+        <header className="hidden md:sticky md:top-0 md:z-20 md:flex md:h-16 md:items-center md:justify-between md:border-b md:border-slate-200 md:bg-white md:px-6 print:hidden">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-slate-900">
               {profile.full_name}
@@ -178,7 +178,7 @@ export function AppShell({
         </header>
 
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:hidden">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:hidden print:hidden">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
               <ShieldCheck className="h-4 w-4" />
@@ -223,7 +223,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 pb-24 sm:px-6 md:py-8 md:pb-10">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 pb-24 sm:px-6 md:py-8 md:pb-10 print:m-0 print:max-w-none print:p-0">
           {children}
         </main>
       </div>
@@ -232,7 +232,7 @@ export function AppShell({
       {navItems.length > 0 && (
         <nav
           aria-label="Mobile Navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden print:hidden"
         >
           <div
             className="grid"

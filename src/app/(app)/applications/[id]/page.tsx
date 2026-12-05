@@ -169,6 +169,9 @@ export default async function ApplicationDetailPage({
       initialData={beneficiary}
       initialSignedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
       readOnly={!isEditable}
+      canViewIdCard={
+        profile.role === "team_leader" && beneficiary.status === "approved"
+      }
     />
   );
 }

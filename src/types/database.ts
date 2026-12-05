@@ -54,12 +54,21 @@ export interface Beneficiary {
   status: BeneficiaryStatus;
   review_note: string | null;
   id_number?: string | null;
+  verify_token?: string | null;
   district_id: number | null;
   team_leader_id: string | null;
   created_by: string;
   approved_at?: string | null;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface VerifyIdCardResult {
+  id_number: string | null;
+  full_name: string | null;
+  district_name: string | null;
+  status: string | null;
+  approved_on: string | null;
 }
 
 export interface NotificationItem {

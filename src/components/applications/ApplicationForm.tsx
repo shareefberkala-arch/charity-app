@@ -45,6 +45,7 @@ interface ApplicationFormProps {
   isSuperAdmin?: boolean;
   teamLeaders?: TeamLeaderOption[];
   enteredByAdmin?: boolean;
+  canViewIdCard?: boolean;
   backHref?: string;
 }
 
@@ -90,6 +91,7 @@ export function ApplicationForm({
   isSuperAdmin = false,
   teamLeaders = [],
   enteredByAdmin = false,
+  canViewIdCard = false,
   backHref = "/applications",
 }: ApplicationFormProps) {
   const router = useRouter();
@@ -506,6 +508,18 @@ export function ApplicationForm({
             )}
           </div>
         </div>
+
+        {canViewIdCard &&
+          initialData?.id &&
+          initialData.status === "approved" && (
+            <Link
+              href={`/cards/${initialData.id}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <CreditCard className="h-4 w-4" />
+              {t.adminReview.viewIdCardButton}
+            </Link>
+          )}
       </div>
 
       {noLeadersForAdmin && (
@@ -552,7 +566,7 @@ export function ApplicationForm({
               {t.applications.viewApplicationLink}
             </Link>
             <Link
-              href={`/id-cards/${approvedInfo.id}`}
+              href={`/cards/${approvedInfo.id}`}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700"
             >
               <CreditCard className="h-4 w-4" />
