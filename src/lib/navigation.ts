@@ -23,6 +23,11 @@ export function getNavItemsForRole(role: UserRole): NavItem[] {
         { href: "/districts", label: t.nav.districts, icon: "districts" },
         { href: "/users", label: t.nav.users, icon: "users" },
         {
+          href: "/applications/new",
+          label: t.nav.newApplication,
+          icon: "newApplication",
+        },
+        {
           href: "/applications",
           label: t.nav.applications,
           icon: "applications",

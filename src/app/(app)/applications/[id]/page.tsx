@@ -1,14 +1,17 @@
 import { notFound } from "next/navigation";
 import { AdminApplicationReview } from "@/components/applications/AdminApplicationReview";
 import { ApplicationForm } from "@/components/applications/ApplicationForm";
+import { getActiveTeamLeaders } from "@/lib/applications/leaders";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { Beneficiary, District, Profile } from "@/types/database";
 
 export default async function ApplicationDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ edit?: string }>;
 }) {
   const profile = await requireRole([
     "super_admin",
@@ -16,6 +19,7 @@ export default async function ApplicationDetailPage({
     "team_leader",
   ]);
   const { id } = await params;
+  const { edit } = await searchParams;
 
   const supabase = await createClient();
   const { data } = await supabase
@@ -39,6 +43,41 @@ export default async function ApplicationDetailPage({
   }
 
   if (profile.role === "super_admin") {
+    const enteredByAdmin =
+      Boolean(beneficiary.created_by) &&
+      String(beneficiary.created_by) === String(profile.id);
+
+    const isEditableStatus =
+      beneficiary.status === "draft" ||
+      beneficiary.status === "submitted" ||
+      beneficiary.status === "returned";
+
+    const canEditAsAdmin = enteredByAdmin && isEditableStatus;
+    const openInEditForm =
+      canEditAsAdmin &&
+      (beneficiary.status === "draft" ||
+        beneficiary.status === "returned" ||
+        edit === "1");
+
+    if (openInEditForm) {
+      const teamLeaders = await getActiveTeamLeaders(supabase);
+      return (
+        <ApplicationForm
+          userId={String(profile.id)}
+          initialData={beneficiary}
+          initialSignedPhotoUrl={signedPhotoUrl}
+          isSuperAdmin
+          teamLeaders={teamLeaders}
+          enteredByAdmin={enteredByAdmin}
+          backHref={
+            beneficiary.status === "submitted"
+              ? `/applications/${beneficiary.id}`
+              : "/applications"
+          }
+        />
+      );
+    }
+
     let district: District | null = null;
     if (beneficiary.district_id != null) {
       const districtIdNum = Number(beneficiary.district_id);
@@ -88,6 +127,8 @@ export default async function ApplicationDetailPage({
         district={district}
         creator={creator}
         leader={leader}
+        enteredByAdmin={enteredByAdmin}
+        canEdit={canEditAsAdmin}
       />
     );
   }

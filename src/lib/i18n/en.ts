@@ -232,8 +232,34 @@ export const en = {
     duplicateBody:
       "An existing application with this phone number was found:",
     duplicateConfirmButton: "Submit Anyway",
+    duplicateConfirmApproveButton: "Submit & Approve Anyway",
     editAction: "Open / Edit",
     viewAction: "View",
+    teamLeaderLabel: "Team Leader",
+    teamLeaderSelect: "Select a team leader",
+    teamLeaderSearchPlaceholder: "Search team leader by name, district, or team code...",
+    teamLeaderRequired: "Please select a team leader for this application.",
+    noTeamLeadersTitle: "No Active Team Leaders Available",
+    noTeamLeadersBody:
+      "You need at least one active team leader with an assigned district before creating an application.",
+    goToUsersLink: "Go to Users",
+    submitAndApproveButton: "Submit & Approve",
+    submittingAndApproving: "Submitting & approving...",
+    enteredByAdminBadge: "Entered by admin",
+    editApplicationButton: "Edit Application",
+    approvedCreatedTitle: "Application Submitted & Approved",
+    approvedCreatedBody: "Generated Beneficiary ID Number:",
+    viewApplicationLink: "View Application",
+    approvalFailedAfterSave:
+      "Application was saved as submitted, but approval failed:",
+    retryFromApplicationLink: "Open Application to Retry Approval",
+    errors: {
+      selectLeader: "Please select a valid team leader for this application.",
+      invalidOrInactiveLeader:
+        "The selected team leader is invalid or inactive. Please choose an active team leader.",
+      leaderNoDistrict:
+        "The selected team leader does not have a district assigned. Assign a district on the Users page first.",
+    },
     statuses: {
       draft: "Draft",
       submitted: "Submitted",

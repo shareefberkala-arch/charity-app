@@ -6,9 +6,11 @@ import { useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  FilePlus2,
   MapPin,
   Phone,
   Search,
+  ShieldCheck,
   User,
   Users,
 } from "lucide-react";
@@ -22,6 +24,7 @@ export interface AdminApplicationListItem extends Beneficiary {
   districtCode: string | null;
   creatorName: string | null;
   teamCode: string | null;
+  enteredByAdmin: boolean;
 }
 
 interface AdminApplicationsListProps {
@@ -98,13 +101,23 @@ export function AdminApplicationsList({
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
-          {t.adminReview.pageTitle}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {t.adminReview.pageSubtitle}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">
+            {t.adminReview.pageTitle}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {t.adminReview.pageSubtitle}
+          </p>
+        </div>
+
+        <Link
+          href="/applications/new"
+          className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700"
+        >
+          <FilePlus2 className="h-4 w-4" />
+          {t.applications.newButton}
+        </Link>
       </div>
 
       {/* Status Pills */}
@@ -219,9 +232,17 @@ export function AdminApplicationsList({
                     <StatusBadge status={item.status} />
                   </div>
 
-                  <p className="mt-1 text-xs font-medium text-emerald-700">
-                    {item.aid_type}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <p className="text-xs font-medium text-emerald-700">
+                      {item.aid_type}
+                    </p>
+                    {item.enteredByAdmin && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                        <ShieldCheck className="h-3 w-3" />
+                        {t.applications.enteredByAdminBadge}
+                      </span>
+                    )}
+                  </div>
 
                   <div className="mt-2 space-y-1 text-xs text-slate-600">
                     <p className="flex items-center gap-1.5">
@@ -270,9 +291,12 @@ export function AdminApplicationsList({
                   {item.id_number ?? ""}
                 </span>
                 <span className="font-semibold text-emerald-700">
-                  {item.status === "submitted"
-                    ? t.adminReview.reviewAction
-                    : t.applications.viewAction}
+                  {item.enteredByAdmin &&
+                  (item.status === "draft" || item.status === "returned")
+                    ? t.applications.editAction
+                    : item.status === "submitted"
+                      ? t.adminReview.reviewAction
+                      : t.applications.viewAction}
                 </span>
               </div>
             </Link>

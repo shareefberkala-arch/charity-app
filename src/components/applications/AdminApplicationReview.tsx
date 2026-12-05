@@ -7,7 +7,9 @@ import {
   ArrowLeft,
   CheckCircle2,
   CreditCard,
+  Pencil,
   RotateCcw,
+  ShieldCheck,
   User,
   XCircle,
 } from "lucide-react";
@@ -25,6 +27,8 @@ interface AdminApplicationReviewProps {
   district: District | null;
   creator: Pick<Profile, "id" | "full_name" | "phone" | "email"> | null;
   leader: Pick<Profile, "id" | "full_name" | "team_code"> | null;
+  enteredByAdmin?: boolean;
+  canEdit?: boolean;
 }
 
 type PendingAction = "approve" | "returned" | "rejected" | null;
@@ -35,6 +39,8 @@ export function AdminApplicationReview({
   district,
   creator,
   leader,
+  enteredByAdmin = false,
+  canEdit = false,
 }: AdminApplicationReviewProps) {
   const router = useRouter();
 
@@ -126,12 +132,31 @@ export function AdminApplicationReview({
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <StatusBadge status={status} />
+              {enteredByAdmin && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                  <ShieldCheck className="h-3 w-3" />
+                  {t.applications.enteredByAdminBadge}
+                </span>
+              )}
               <span className="text-xs text-slate-500">
                 {beneficiary.aid_type}
               </span>
             </div>
           </div>
         </div>
+
+        {canEdit &&
+          (status === "draft" ||
+            status === "submitted" ||
+            status === "returned") && (
+            <Link
+              href={`/applications/${beneficiary.id}?edit=1`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <Pencil className="h-4 w-4" />
+              {t.applications.editApplicationButton}
+            </Link>
+          )}
       </div>
 
       {/* Approved ID Number + View ID Card Banner */}

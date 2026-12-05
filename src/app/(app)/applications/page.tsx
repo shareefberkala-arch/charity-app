@@ -164,6 +164,9 @@ export default async function ApplicationsPage({
         districtCode: dist?.code ?? null,
         creatorName: creator?.full_name ?? null,
         teamCode: leader?.team_code ?? null,
+        enteredByAdmin:
+          Boolean(item.created_by) &&
+          String(item.created_by) === String(profile.id),
       };
     });
 

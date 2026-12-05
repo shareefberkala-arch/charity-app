@@ -25,9 +25,18 @@ export interface Profile {
   district_id: number | null;
   team_code: string | null;
   leader_id: string | null;
+  is_active?: boolean | null;
   created_at?: string;
   district?: District | null;
   leader?: Pick<Profile, "id" | "full_name" | "team_code"> | null;
+}
+
+export interface TeamLeaderOption {
+  id: string;
+  full_name: string;
+  team_code: string | null;
+  district_id: number | null;
+  district_code: string | null;
 }
 
 export interface Beneficiary {

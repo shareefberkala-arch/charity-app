@@ -2,17 +2,21 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
   Camera,
   CheckCircle2,
+  CreditCard,
   Lock,
   Save,
+  Search,
   Send,
+  ShieldCheck,
   User,
 } from "lucide-react";
+import { approveBeneficiaryAction } from "@/app/(app)/applications/[id]/actions";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { t } from "@/lib/i18n";
 import { compressImageToJpeg } from "@/lib/image/compressImage";
@@ -21,6 +25,7 @@ import type {
   Beneficiary,
   BeneficiaryClientStatus,
   BeneficiaryStatus,
+  TeamLeaderOption,
 } from "@/types/database";
 
 interface DuplicateMatch {
@@ -30,11 +35,17 @@ interface DuplicateMatch {
   phone: string;
 }
 
+type SaveActionMode = "draft" | "submitted" | "submit_and_approve";
+
 interface ApplicationFormProps {
   userId: string;
   initialData?: Beneficiary | null;
   initialSignedPhotoUrl?: string | null;
   readOnly?: boolean;
+  isSuperAdmin?: boolean;
+  teamLeaders?: TeamLeaderOption[];
+  enteredByAdmin?: boolean;
+  backHref?: string;
 }
 
 function normalizePhone(raw: unknown): string {
@@ -47,11 +58,39 @@ function isValidPhone(normalized: string): boolean {
   return /^\+?\d{10,15}$/.test(normalized);
 }
 
+function formatLeaderLabel(leader: TeamLeaderOption): string {
+  const code = String(leader.district_code ?? "").trim();
+  const team = String(leader.team_code ?? "").trim();
+  const suffix = [code, team].filter(Boolean).join(" - ");
+  return suffix ? `${leader.full_name} (${suffix})` : leader.full_name;
+}
+
+function mapApplicationDbError(message?: string | null): string {
+  const msg = String(message ?? "").trim();
+  const lower = msg.toLowerCase();
+
+  if (lower.includes("select a team leader for this application")) {
+    return t.applications.errors.selectLeader;
+  }
+  if (lower.includes("invalid or inactive team leader")) {
+    return t.applications.errors.invalidOrInactiveLeader;
+  }
+  if (lower.includes("this team leader has no district assigned")) {
+    return t.applications.errors.leaderNoDistrict;
+  }
+
+  return msg || t.app.unexpectedError;
+}
+
 export function ApplicationForm({
   userId,
   initialData = null,
   initialSignedPhotoUrl = null,
   readOnly = false,
+  isSuperAdmin = false,
+  teamLeaders = [],
+  enteredByAdmin = false,
+  backHref = "/applications",
 }: ApplicationFormProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -60,6 +99,10 @@ export function ApplicationForm({
   const [beneficiaryId, setBeneficiaryId] = useState<string | null>(
     initialData?.id ? String(initialData.id) : null
   );
+  const [teamLeaderId, setTeamLeaderId] = useState(
+    String(initialData?.team_leader_id ?? "")
+  );
+  const [leaderSearch, setLeaderSearch] = useState("");
   const [fullName, setFullName] = useState(
     String(initialData?.full_name ?? "")
   );
@@ -82,13 +125,23 @@ export function ApplicationForm({
   const [compressedBlob, setCompressedBlob] = useState<Blob | null>(null);
   const [compressingPhoto, setCompressingPhoto] = useState(false);
 
-  const [savingAction, setSavingAction] =
-    useState<BeneficiaryClientStatus | null>(null);
+  const [savingAction, setSavingAction] = useState<SaveActionMode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[]>(
     []
   );
+  const [pendingDuplicateAction, setPendingDuplicateAction] = useState<
+    "submitted" | "submit_and_approve" | null
+  >(null);
+  const [approvedInfo, setApprovedInfo] = useState<{
+    id: string;
+    idNumber: string;
+  } | null>(null);
+  const [approvalFailedInfo, setApprovalFailedInfo] = useState<{
+    id: string;
+    reason: string;
+  } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -98,8 +151,29 @@ export function ApplicationForm({
     };
   }, []);
 
-  const currentStatus: BeneficiaryStatus = initialData?.status ?? "draft";
+  const filteredLeaders = useMemo(() => {
+    const query = String(leaderSearch ?? "").trim().toLowerCase();
+    if (!query) return teamLeaders;
+    return teamLeaders.filter((leader) => {
+      const label = formatLeaderLabel(leader).toLowerCase();
+      return (
+        label.includes(query) || String(leader.id) === String(teamLeaderId)
+      );
+    });
+  }, [teamLeaders, leaderSearch, teamLeaderId]);
+
+  const currentStatus: BeneficiaryStatus = approvedInfo
+    ? "approved"
+    : approvalFailedInfo
+      ? "submitted"
+      : initialData?.status ?? "draft";
+  const effectiveReadOnly = readOnly || Boolean(approvedInfo);
   const todayIso = new Date().toISOString().split("T")[0];
+  const noLeadersForAdmin =
+    isSuperAdmin &&
+    !effectiveReadOnly &&
+    teamLeaders.length === 0 &&
+    !initialData?.team_leader_id;
 
   async function handlePhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -133,6 +207,7 @@ export function ApplicationForm({
   function validateForm(): {
     ok: boolean;
     cleanPhone: string;
+    cleanTeamLeaderId: string;
     payload?: {
       full_name: string;
       guardian_name: string;
@@ -145,6 +220,7 @@ export function ApplicationForm({
       notes: string | null;
     };
   } {
+    const cleanTeamLeaderId = String(teamLeaderId ?? "").trim();
     const cleanFullName = String(fullName ?? "").trim();
     const cleanGuardianName = String(guardianName ?? "").trim();
     const cleanGender = String(gender ?? "").trim();
@@ -154,6 +230,11 @@ export function ApplicationForm({
     const cleanPlace = String(place ?? "").trim();
     const cleanAidType = String(aidType ?? "").trim();
     const cleanNotes = String(notes ?? "").trim();
+
+    if (isSuperAdmin && !cleanTeamLeaderId) {
+      setError(t.applications.teamLeaderRequired);
+      return { ok: false, cleanPhone, cleanTeamLeaderId };
+    }
 
     if (
       !cleanFullName ||
@@ -166,22 +247,23 @@ export function ApplicationForm({
       !cleanAidType
     ) {
       setError(t.app.requiredField);
-      return { ok: false, cleanPhone };
+      return { ok: false, cleanPhone, cleanTeamLeaderId };
     }
 
     if (cleanDob > todayIso) {
       setError(t.applications.dobInvalid);
-      return { ok: false, cleanPhone };
+      return { ok: false, cleanPhone, cleanTeamLeaderId };
     }
 
     if (!isValidPhone(cleanPhone)) {
       setError(t.applications.phoneInvalid);
-      return { ok: false, cleanPhone };
+      return { ok: false, cleanPhone, cleanTeamLeaderId };
     }
 
     return {
       ok: true,
       cleanPhone,
+      cleanTeamLeaderId,
       payload: {
         full_name: cleanFullName,
         guardian_name: cleanGuardianName,
@@ -196,20 +278,21 @@ export function ApplicationForm({
     };
   }
 
-  async function handleSave(
-    targetStatus: BeneficiaryClientStatus,
-    confirmDuplicate = false
-  ) {
-    if (readOnly) return;
+  async function handleSave(mode: SaveActionMode, confirmDuplicate = false) {
+    if (effectiveReadOnly) return;
 
     setError(null);
     setSuccessMessage(null);
+    setApprovalFailedInfo(null);
 
     const validation = validateForm();
     if (!validation.ok || !validation.payload) return;
 
+    const targetStatus: BeneficiaryClientStatus =
+      mode === "draft" ? "draft" : "submitted";
+
     const supabase = createClient();
-    setSavingAction(targetStatus);
+    setSavingAction(mode);
 
     try {
       // Duplicate phone warning check before submitting.
@@ -227,31 +310,39 @@ export function ApplicationForm({
         const { data: matches } = await dupQuery;
         if (matches && matches.length > 0) {
           setDuplicateMatches(matches as DuplicateMatch[]);
+          setPendingDuplicateAction(
+            mode === "submit_and_approve" ? "submit_and_approve" : "submitted"
+          );
           setSavingAction(null);
           return;
         }
       }
 
       setDuplicateMatches([]);
+      setPendingDuplicateAction(null);
 
       let currentId = beneficiaryId;
       const isNewRecord = !currentId;
 
       if (!currentId) {
         // Always insert as draft first so storage policies allow photo upload under <id>/photo.jpg.
-        // Do not send district_id or team_leader_id; DB triggers assign them.
+        // Never send district_id; DB triggers set district_id (and created_by for super_admin).
+        const insertPayload: Record<string, unknown> = {
+          ...validation.payload,
+          status: "draft" as BeneficiaryClientStatus,
+          ...(isSuperAdmin
+            ? { team_leader_id: validation.cleanTeamLeaderId }
+            : { created_by: String(userId) }),
+        };
+
         const { data: inserted, error: insertError } = await supabase
           .from("beneficiaries")
-          .insert({
-            ...validation.payload,
-            status: "draft" as BeneficiaryClientStatus,
-            created_by: String(userId),
-          })
+          .insert(insertPayload)
           .select("id")
           .single();
 
         if (insertError || !inserted?.id) {
-          setError(insertError?.message || t.app.unexpectedError);
+          setError(mapApplicationDbError(insertError?.message));
           setSavingAction(null);
           return;
         }
@@ -259,16 +350,21 @@ export function ApplicationForm({
         currentId = String(inserted.id);
         setBeneficiaryId(currentId);
       } else {
+        const updatePayload: Record<string, unknown> = {
+          ...validation.payload,
+          ...(isSuperAdmin
+            ? { team_leader_id: validation.cleanTeamLeaderId }
+            : {}),
+          ...(targetStatus === "draft" ? { status: "draft" as const } : {}),
+        };
+
         const { error: updateError } = await supabase
           .from("beneficiaries")
-          .update({
-            ...validation.payload,
-            ...(targetStatus === "draft" ? { status: "draft" as const } : {}),
-          })
+          .update(updatePayload)
           .eq("id", currentId);
 
         if (updateError) {
-          setError(updateError.message || t.app.unexpectedError);
+          setError(mapApplicationDbError(updateError.message));
           setSavingAction(null);
           return;
         }
@@ -286,7 +382,7 @@ export function ApplicationForm({
         if (uploadError) {
           setError(t.applications.photoUploadError);
           setSavingAction(null);
-          if (isNewRecord) {
+          if (isNewRecord && !isSuperAdmin) {
             router.replace(`/applications/${currentId}`);
           }
           return;
@@ -303,7 +399,7 @@ export function ApplicationForm({
           .eq("id", currentId);
 
         if (pathUpdateError) {
-          setError(pathUpdateError.message || t.app.unexpectedError);
+          setError(mapApplicationDbError(pathUpdateError.message));
           setSavingAction(null);
           return;
         }
@@ -322,15 +418,38 @@ export function ApplicationForm({
           .eq("id", currentId);
 
         if (submitError) {
-          setError(submitError.message || t.app.unexpectedError);
+          setError(mapApplicationDbError(submitError.message));
           setSavingAction(null);
           return;
         }
       }
 
+      if (mode === "submit_and_approve") {
+        const approveRes = await approveBeneficiaryAction(currentId);
+        if (!approveRes.ok) {
+          setApprovalFailedInfo({
+            id: currentId,
+            reason: mapApplicationDbError(approveRes.error),
+          });
+          setSavingAction(null);
+          router.refresh();
+          return;
+        }
+
+        setApprovedInfo({
+          id: currentId,
+          idNumber: approveRes.idNumber ? String(approveRes.idNumber) : "",
+        });
+        setSavingAction(null);
+        router.refresh();
+        return;
+      }
+
       if (targetStatus === "submitted") {
         setSuccessMessage(t.applications.submittedSuccess);
-        router.push("/applications");
+        router.push(
+          isSuperAdmin ? `/applications/${currentId}` : "/applications"
+        );
         router.refresh();
         return;
       }
@@ -352,7 +471,7 @@ export function ApplicationForm({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
-            href="/applications"
+            href={backHref}
             className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
             aria-label={t.applications.backToList}
           >
@@ -360,18 +479,27 @@ export function ApplicationForm({
           </Link>
           <div>
             <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-              {readOnly
+              {effectiveReadOnly
                 ? t.applications.detailTitle
                 : initialData
                   ? t.applications.editTitle
                   : t.applications.newTitle}
             </h1>
-            {initialData && (
+            {(initialData || approvedInfo || enteredByAdmin) && (
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <StatusBadge status={currentStatus} />
-                {initialData.id_number && (
+                {(initialData || approvedInfo) && (
+                  <StatusBadge status={currentStatus} />
+                )}
+                {enteredByAdmin && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                    <ShieldCheck className="h-3 w-3" />
+                    {t.applications.enteredByAdminBadge}
+                  </span>
+                )}
+                {(approvedInfo?.idNumber || initialData?.id_number) && (
                   <span className="rounded-lg bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                    {t.applications.idNumberLabel}: {initialData.id_number}
+                    {t.applications.idNumberLabel}:{" "}
+                    {approvedInfo?.idNumber || initialData?.id_number}
                   </span>
                 )}
               </div>
@@ -380,7 +508,84 @@ export function ApplicationForm({
         </div>
       </div>
 
-      {readOnly && (
+      {noLeadersForAdmin && (
+        <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div className="text-sm">
+              <p className="font-semibold">
+                {t.applications.noTeamLeadersTitle}
+              </p>
+              <p className="mt-1">{t.applications.noTeamLeadersBody}</p>
+            </div>
+          </div>
+          <Link
+            href="/users"
+            className="inline-flex min-h-11 items-center rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white transition hover:bg-amber-700"
+          >
+            {t.applications.goToUsersLink}
+          </Link>
+        </div>
+      )}
+
+      {approvedInfo && (
+        <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950">
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+            <div>
+              <p className="text-base font-semibold">
+                {t.applications.approvedCreatedTitle}
+              </p>
+              <p className="mt-1 text-sm text-emerald-800">
+                {t.applications.approvedCreatedBody}{" "}
+                <span className="font-mono text-base font-bold text-emerald-950">
+                  {approvedInfo.idNumber || "—"}
+                </span>
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href={`/applications/${approvedInfo.id}`}
+              className="inline-flex min-h-11 items-center rounded-xl border border-emerald-300 bg-white px-4 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+            >
+              {t.applications.viewApplicationLink}
+            </Link>
+            <Link
+              href={`/id-cards/${approvedInfo.id}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <CreditCard className="h-4 w-4" />
+              {t.adminReview.viewIdCardButton}
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {approvalFailedInfo && (
+        <div
+          role="alert"
+          className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+        >
+          <div className="flex items-start gap-2.5 text-sm">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div>
+              <p className="font-semibold">
+                {t.applications.approvalFailedAfterSave}
+              </p>
+              <p className="mt-1 text-amber-900">{approvalFailedInfo.reason}</p>
+            </div>
+          </div>
+          <Link
+            href={`/applications/${approvalFailedInfo.id}`}
+            className="inline-flex min-h-11 items-center rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white transition hover:bg-amber-700"
+          >
+            {t.applications.retryFromApplicationLink}
+          </Link>
+        </div>
+      )}
+
+      {effectiveReadOnly && !approvedInfo && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-700">
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
           <span>{t.applications.readOnlyBanner}</span>
@@ -410,6 +615,47 @@ export function ApplicationForm({
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="space-y-5">
+          {/* Team Leader Selector (super_admin only) */}
+          {isSuperAdmin && (
+            <div className="space-y-2 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4">
+              <label
+                htmlFor="app-team-leader"
+                className="block text-sm font-semibold text-slate-900"
+              >
+                {t.applications.teamLeaderLabel}
+              </label>
+
+              {!effectiveReadOnly && teamLeaders.length > 5 && (
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="search"
+                    value={leaderSearch}
+                    onChange={(e) => setLeaderSearch(e.target.value)}
+                    placeholder={t.applications.teamLeaderSearchPlaceholder}
+                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+                  />
+                </div>
+              )}
+
+              <select
+                id="app-team-leader"
+                required
+                disabled={effectiveReadOnly || teamLeaders.length === 0}
+                value={teamLeaderId}
+                onChange={(e) => setTeamLeaderId(e.target.value)}
+                className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
+              >
+                <option value="">{t.applications.teamLeaderSelect}</option>
+                {filteredLeaders.map((leader) => (
+                  <option key={leader.id} value={String(leader.id)}>
+                    {formatLeaderLabel(leader)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Photo Upload / Preview */}
           <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center">
             <div className="flex h-28 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -433,7 +679,7 @@ export function ApplicationForm({
                 {t.applications.photoHint}
               </p>
 
-              {!readOnly && (
+              {!effectiveReadOnly && (
                 <div>
                   <input
                     ref={fileInputRef}
@@ -472,7 +718,7 @@ export function ApplicationForm({
                 id="app-full-name"
                 type="text"
                 required
-                disabled={readOnly}
+                disabled={effectiveReadOnly}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={t.applications.fullNamePlaceholder}
@@ -491,7 +737,7 @@ export function ApplicationForm({
                 id="app-guardian-name"
                 type="text"
                 required
-                disabled={readOnly}
+                disabled={effectiveReadOnly}
                 value={guardianName}
                 onChange={(e) => setGuardianName(e.target.value)}
                 placeholder={t.applications.guardianNamePlaceholder}
@@ -509,7 +755,7 @@ export function ApplicationForm({
               <select
                 id="app-gender"
                 required
-                disabled={readOnly}
+                disabled={effectiveReadOnly}
                 value={gender}
                 onChange={(e) => setGender(e.target.value)}
                 className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
@@ -533,7 +779,7 @@ export function ApplicationForm({
                 type="date"
                 required
                 max={todayIso}
-                disabled={readOnly}
+                disabled={effectiveReadOnly}
                 value={dateOfBirth}
                 onChange={(e) => setDateOfBirth(e.target.value)}
                 className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
@@ -552,12 +798,13 @@ export function ApplicationForm({
                 type="tel"
                 inputMode="tel"
                 required
-                disabled={readOnly}
+                disabled={effectiveReadOnly}
                 value={phone}
                 onChange={(e) => {
                   setPhone(e.target.value);
                   if (duplicateMatches.length > 0) {
                     setDuplicateMatches([]);
+                    setPendingDuplicateAction(null);
                   }
                 }}
                 placeholder={t.applications.phonePlaceholder}
@@ -576,7 +823,7 @@ export function ApplicationForm({
                 id="app-place"
                 type="text"
                 required
-                disabled={readOnly}
+                disabled={effectiveReadOnly}
                 value={place}
                 onChange={(e) => setPlace(e.target.value)}
                 placeholder={t.applications.placePlaceholder}
@@ -596,7 +843,7 @@ export function ApplicationForm({
               id="app-address"
               rows={3}
               required
-              disabled={readOnly}
+              disabled={effectiveReadOnly}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder={t.applications.addressPlaceholder}
@@ -615,13 +862,13 @@ export function ApplicationForm({
               id="app-aid-type"
               type="text"
               required
-              disabled={readOnly}
+              disabled={effectiveReadOnly}
               value={aidType}
               onChange={(e) => setAidType(e.target.value)}
               placeholder={t.applications.aidTypePlaceholder}
               className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
             />
-            {!readOnly && (
+            {!effectiveReadOnly && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {t.applications.aidTypePresets.map((preset) => {
                   const active = aidType === preset;
@@ -654,7 +901,7 @@ export function ApplicationForm({
             <textarea
               id="app-notes"
               rows={3}
-              disabled={readOnly}
+              disabled={effectiveReadOnly}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={t.applications.notesPlaceholder}
@@ -671,7 +918,7 @@ export function ApplicationForm({
             </div>
           )}
 
-          {duplicateMatches.length > 0 && !readOnly && (
+          {duplicateMatches.length > 0 && !effectiveReadOnly && (
             <div
               role="alert"
               className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
@@ -698,17 +945,26 @@ export function ApplicationForm({
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
-                  onClick={() => handleSave("submitted", true)}
+                  onClick={() =>
+                    handleSave(pendingDuplicateAction ?? "submitted", true)
+                  }
                   disabled={savingAction !== null}
                   className="min-h-11 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-60"
                 >
-                  {savingAction === "submitted"
-                    ? t.applications.submitting
-                    : t.applications.duplicateConfirmButton}
+                  {savingAction === "submit_and_approve"
+                    ? t.applications.submittingAndApproving
+                    : savingAction === "submitted"
+                      ? t.applications.submitting
+                      : pendingDuplicateAction === "submit_and_approve"
+                        ? t.applications.duplicateConfirmApproveButton
+                        : t.applications.duplicateConfirmButton}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDuplicateMatches([])}
+                  onClick={() => {
+                    setDuplicateMatches([]);
+                    setPendingDuplicateAction(null);
+                  }}
                   className="min-h-11 rounded-xl border border-amber-300 bg-white px-4 text-sm font-medium text-amber-900 hover:bg-amber-100"
                 >
                   {t.app.cancel}
@@ -717,12 +973,23 @@ export function ApplicationForm({
             </div>
           )}
 
-          {!readOnly && (
+          {!effectiveReadOnly && (
             <div className="flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
+              {backHref !== "/applications" && (
+                <Link
+                  href={backHref}
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-base font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  {t.app.cancel}
+                </Link>
+              )}
+
               <button
                 type="button"
                 onClick={() => handleSave("draft")}
-                disabled={savingAction !== null || compressingPhoto}
+                disabled={
+                  savingAction !== null || compressingPhoto || noLeadersForAdmin
+                }
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-base font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
@@ -734,7 +1001,9 @@ export function ApplicationForm({
               <button
                 type="button"
                 onClick={() => handleSave("submitted")}
-                disabled={savingAction !== null || compressingPhoto}
+                disabled={
+                  savingAction !== null || compressingPhoto || noLeadersForAdmin
+                }
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 text-base font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
               >
                 <Send className="h-4 w-4" />
@@ -742,6 +1011,24 @@ export function ApplicationForm({
                   ? t.applications.submitting
                   : t.applications.submitButton}
               </button>
+
+              {isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleSave("submit_and_approve")}
+                  disabled={
+                    savingAction !== null ||
+                    compressingPhoto ||
+                    noLeadersForAdmin
+                  }
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-6 text-base font-semibold text-white transition hover:bg-emerald-900 disabled:opacity-60"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {savingAction === "submit_and_approve"
+                    ? t.applications.submittingAndApproving
+                    : t.applications.submitAndApproveButton}
+                </button>
+              )}
             </div>
           )}
         </div>
