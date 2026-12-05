@@ -54,8 +54,12 @@ export function NotificationBell({
 
   useEffect(() => {
     const supabase = createClient();
+    const suffix =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : Math.random().toString(36).slice(2);
     const channel = supabase
-      .channel(`notifications:${userId}`)
+      .channel(`notifications:${userId}:${suffix}`)
       .on(
         "postgres_changes",
         {
