@@ -6,6 +6,7 @@ import {
   loadDivisions,
   resolveAidTypeLabel,
 } from "@/lib/applications/lookups";
+import { addDaysIsoUtc, getTodayIsoUtc } from "@/lib/cards/lifecycle";
 import { DEFAULT_LOCALE, getIntlLocale, type Locale } from "@/lib/i18n";
 import type { BeneficiaryStatus, District, UserRole } from "@/types/database";
 
@@ -50,6 +51,8 @@ export interface DashboardMetrics {
   divisionMetrics: DivisionMetric[];
   monthlyTrend: MonthlyTrendPoint[];
   aidTypeMetrics: AidTypeMetric[];
+  expiringCards30Days: number;
+  cancelledCards: number;
 }
 
 const ALL_STATUSES: BeneficiaryStatus[] = [
@@ -160,10 +163,14 @@ export async function loadDashboardMetrics(
       divisionMetrics: [],
       monthlyTrend: [],
       aidTypeMetrics: [],
+      expiringCards30Days: 0,
+      cancelledCards: 0,
     };
   }
 
   const months = getLast12Months(locale);
+  const todayIso = getTodayIsoUtc();
+  const in30DaysIso = addDaysIsoUtc(30);
 
   const [
     statusEntries,
@@ -172,6 +179,8 @@ export async function loadDashboardMetrics(
     aidTypesMaster,
     breakdownRows,
     trendEntries,
+    expiringCardsRes,
+    cancelledCardsRes,
   ] = await Promise.all([
     Promise.all(statusPromises),
     supabase
@@ -205,6 +214,22 @@ export async function loadDashboardMetrics(
         };
       })
     ),
+    role === "super_admin"
+      ? supabase
+          .from("beneficiaries")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "approved")
+          .eq("card_status", "active")
+          .gte("card_valid_until", todayIso)
+          .lte("card_valid_until", in30DaysIso)
+      : Promise.resolve({ count: 0 }),
+    role === "super_admin"
+      ? supabase
+          .from("beneficiaries")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "approved")
+          .eq("card_status", "cancelled")
+      : Promise.resolve({ count: 0 }),
   ]);
 
   const countsMap = Object.fromEntries(statusEntries) as Record<
@@ -293,5 +318,7 @@ export async function loadDashboardMetrics(
     divisionMetrics,
     monthlyTrend: trendEntries,
     aidTypeMetrics,
+    expiringCards30Days: expiringCardsRes.count ?? 0,
+    cancelledCards: cancelledCardsRes.count ?? 0,
   };
 }

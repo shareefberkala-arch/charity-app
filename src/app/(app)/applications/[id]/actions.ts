@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { normalizeCardStatus } from "@/lib/cards/lifecycle";
 import { type Translations } from "@/lib/i18n";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
@@ -8,6 +9,9 @@ import type {
   AidRecordItem,
   ApplicationRemark,
   ApplicationRemarkKind,
+  CardEvent,
+  CardEventType,
+  CardStatus,
 } from "@/types/database";
 
 export interface ApproveResult {
@@ -336,4 +340,181 @@ export async function addApplicationRemarkAction(input: {
         : null,
     },
   };
+}
+
+export interface CardLifecycleActionResult {
+  ok: boolean;
+  error?: string;
+  cardStatus?: CardStatus;
+  cardValidUntil?: string | null;
+  cardReissueCount?: number;
+  events?: CardEvent[];
+}
+
+async function runCardLifecycleRpc(
+  beneficiaryId: string,
+  rpcName: "renew_card" | "reissue_card" | "cancel_card" | "reactivate_card",
+  rpcArgs: Record<string, unknown>
+): Promise<CardLifecycleActionResult> {
+  const { t } = await getServerTranslations();
+  const { supabase, error: authError } = await assertSuperAdmin(t);
+  if (authError) return { ok: false, error: authError };
+
+  const cleanId = String(beneficiaryId ?? "").trim();
+  if (!cleanId) {
+    return { ok: false, error: t.app.unexpectedError };
+  }
+
+  const { error } = await supabase.rpc(rpcName, rpcArgs);
+  if (error) {
+    return {
+      ok: false,
+      error: formatRpcError(error, t.app.unexpectedError),
+    };
+  }
+
+  // Read updated state and card_events cleanly via RLS (never update card columns directly).
+  const [{ data: updatedRow }, { data: rawEvents }] = await Promise.all([
+    supabase
+      .from("beneficiaries")
+      .select("card_status, card_valid_until, card_reissue_count")
+      .eq("id", cleanId)
+      .maybeSingle(),
+    supabase
+      .from("card_events")
+      .select("id, beneficiary_id, event, reason, valid_until, created_by, created_at")
+      .eq("beneficiary_id", cleanId)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  const rawList = (rawEvents as Record<string, unknown>[] | null) ?? [];
+  const actorIds = Array.from(
+    new Set(
+      rawList
+        .map((e) => e.created_by)
+        .filter((id): id is string => Boolean(id))
+        .map((id) => String(id))
+    )
+  );
+
+  const actorMap = new Map<string, string>();
+  if (actorIds.length > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", actorIds);
+    for (const p of profiles ?? []) {
+      actorMap.set(String(p.id), String(p.full_name ?? ""));
+    }
+  }
+
+  const events: CardEvent[] = rawList.map((row) => {
+    const actorId = row.created_by ? String(row.created_by) : null;
+    return {
+      id: String(row.id),
+      beneficiary_id: String(row.beneficiary_id ?? cleanId),
+      event: String(row.event) as CardEventType,
+      reason: row.reason != null ? String(row.reason) : null,
+      valid_until: row.valid_until != null ? String(row.valid_until) : null,
+      created_by: actorId,
+      created_at: String(row.created_at ?? ""),
+      created_by_name: actorId ? actorMap.get(actorId) ?? null : null,
+    };
+  });
+
+  revalidatePath("/applications");
+  revalidatePath(`/applications/${cleanId}`);
+  revalidatePath("/id-cards");
+  revalidatePath(`/cards/${cleanId}`);
+  revalidatePath(`/id-cards/${cleanId}`);
+  revalidatePath("/dashboard");
+
+  return {
+    ok: true,
+    cardStatus: normalizeCardStatus(updatedRow?.card_status),
+    cardValidUntil:
+      updatedRow?.card_valid_until != null
+        ? String(updatedRow.card_valid_until)
+        : null,
+    cardReissueCount:
+      updatedRow?.card_reissue_count != null
+        ? Number(updatedRow.card_reissue_count)
+        : 0,
+    events,
+  };
+}
+
+export async function renewCardAction(input: {
+  beneficiaryId: string;
+  validUntil: string;
+  reason?: string;
+}): Promise<CardLifecycleActionResult> {
+  const { t } = await getServerTranslations();
+  const cleanId = String(input.beneficiaryId ?? "").trim();
+  const cleanDate = String(input.validUntil ?? "").trim();
+  const cleanReason = String(input.reason ?? "").trim();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+    return { ok: false, error: t.cardLifecycle.validUntilFutureError };
+  }
+
+  return runCardLifecycleRpc(cleanId, "renew_card", {
+    p_id: cleanId,
+    p_valid_until: cleanDate,
+    p_reason: cleanReason || null,
+  });
+}
+
+export async function reissueCardAction(input: {
+  beneficiaryId: string;
+  reason: string;
+}): Promise<CardLifecycleActionResult> {
+  const { t } = await getServerTranslations();
+  const cleanId = String(input.beneficiaryId ?? "").trim();
+  const cleanReason = String(input.reason ?? "").trim();
+
+  if (!cleanReason) {
+    return { ok: false, error: t.cardLifecycle.reasonRequiredError };
+  }
+
+  return runCardLifecycleRpc(cleanId, "reissue_card", {
+    p_id: cleanId,
+    p_reason: cleanReason,
+  });
+}
+
+export async function cancelCardAction(input: {
+  beneficiaryId: string;
+  reason: string;
+}): Promise<CardLifecycleActionResult> {
+  const { t } = await getServerTranslations();
+  const cleanId = String(input.beneficiaryId ?? "").trim();
+  const cleanReason = String(input.reason ?? "").trim();
+
+  if (!cleanReason) {
+    return { ok: false, error: t.cardLifecycle.reasonRequiredError };
+  }
+
+  return runCardLifecycleRpc(cleanId, "cancel_card", {
+    p_id: cleanId,
+    p_reason: cleanReason,
+  });
+}
+
+export async function reactivateCardAction(input: {
+  beneficiaryId: string;
+  reason: string;
+}): Promise<CardLifecycleActionResult> {
+  const { t } = await getServerTranslations();
+  const cleanId = String(input.beneficiaryId ?? "").trim();
+  const cleanReason = String(input.reason ?? "").trim();
+
+  if (!cleanReason) {
+    return { ok: false, error: t.cardLifecycle.reasonRequiredError };
+  }
+
+  return runCardLifecycleRpc(cleanId, "reactivate_card", {
+    p_id: cleanId,
+    p_reason: cleanReason,
+  });
 }

@@ -9,6 +9,10 @@ export type BeneficiaryStatus =
 
 export type BeneficiaryClientStatus = "draft" | "submitted";
 
+export type CardStatus = "active" | "cancelled";
+
+export type CardEventType = "renewed" | "reissued" | "cancelled" | "reactivated";
+
 export interface District {
   id: number;
   name: string;
@@ -95,6 +99,9 @@ export interface Beneficiary {
   review_note: string | null;
   id_number?: string | null;
   verify_token?: string | null;
+  card_valid_until?: string | null;
+  card_status?: CardStatus | null;
+  card_reissue_count?: number | null;
   district_id: number | null;
   division_id: number | null;
   unit_id: number | null;
@@ -112,6 +119,19 @@ export interface VerifyIdCardResult {
   district_name: string | null;
   status: string | null;
   approved_on: string | null;
+  card_status?: CardStatus | string | null;
+  valid_until?: string | null;
+}
+
+export interface CardEvent {
+  id: string;
+  beneficiary_id: string;
+  event: CardEventType;
+  reason: string | null;
+  valid_until: string | null;
+  created_by: string | null;
+  created_at: string;
+  created_by_name?: string | null;
 }
 
 export interface NotificationItem {

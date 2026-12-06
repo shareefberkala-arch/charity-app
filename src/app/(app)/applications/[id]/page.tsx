@@ -20,6 +20,8 @@ import type {
   ApplicationRemark,
   ApplicationRemarkKind,
   Beneficiary,
+  CardEvent,
+  CardEventType,
   District,
   Profile,
 } from "@/types/database";
@@ -175,6 +177,7 @@ export default async function ApplicationDetailPage({
       unitResult,
       aidTypes,
       remarksResult,
+      cardEventsResult,
       aidRecords,
       possibleDuplicates,
     ] = await Promise.all([
@@ -206,6 +209,15 @@ export default async function ApplicationDetailPage({
         .select("id, beneficiary_id, kind, remark, created_by, created_at")
         .eq("beneficiary_id", String(beneficiary.id))
         .order("created_at", { ascending: false }),
+      isApproved
+        ? supabase
+            .from("card_events")
+            .select(
+              "id, beneficiary_id, event, reason, valid_until, created_by, created_at"
+            )
+            .eq("beneficiary_id", String(beneficiary.id))
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [] }),
       aidHistoryPromise,
       findDuplicateBeneficiaries(supabase, {
         fullName: String(beneficiary.full_name ?? ""),
@@ -217,12 +229,15 @@ export default async function ApplicationDetailPage({
     ]);
 
     const rawRemarks = remarksResult.data ?? [];
+    const rawCardEvents =
+      (cardEventsResult.data as Record<string, unknown>[] | null) ?? [];
     const relatedProfileIds = Array.from(
       new Set(
         [
           beneficiary.created_by,
           beneficiary.team_leader_id,
           ...rawRemarks.map((r) => r.created_by),
+          ...rawCardEvents.map((ev) => ev.created_by),
         ]
           .filter((val): val is string => Boolean(val))
           .map((val) => String(val))
@@ -268,6 +283,22 @@ export default async function ApplicationDetailPage({
       };
     });
 
+    const cardEvents: CardEvent[] = rawCardEvents.map((ev) => {
+      const actorId = ev.created_by ? String(ev.created_by) : null;
+      return {
+        id: String(ev.id),
+        beneficiary_id: String(ev.beneficiary_id ?? beneficiary.id),
+        event: String(ev.event) as CardEventType,
+        reason: ev.reason != null ? String(ev.reason) : null,
+        valid_until: ev.valid_until != null ? String(ev.valid_until) : null,
+        created_by: actorId,
+        created_at: String(ev.created_at ?? ""),
+        created_by_name: actorId
+          ? profileMap.get(actorId)?.full_name ?? null
+          : null,
+      };
+    });
+
     const aidLabelMap = buildAidTypeLabelMap(aidTypes, locale);
     const aidTypeLabel = beneficiary.aid_type
       ? resolveAidTypeLabel(beneficiary.aid_type, aidLabelMap)
@@ -309,6 +340,7 @@ export default async function ApplicationDetailPage({
           canEdit={canEditAsAdmin}
           possibleDuplicates={possibleDuplicates}
           initialRemarks={remarks}
+          initialCardEvents={cardEvents}
         />
 
         {isApproved && (

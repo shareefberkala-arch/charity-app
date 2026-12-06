@@ -20,10 +20,21 @@ import {
   type BeneficiaryListFilters,
   type FilterTeamOption,
 } from "@/lib/applications/filters";
+import {
+  getCardEffectiveState,
+  type CardEffectiveState,
+} from "@/lib/cards/lifecycle";
 import { formatDate, formatNumber } from "@/lib/i18n";
-import type { District, Division, Unit } from "@/types/database";
+import type { CardStatus, District, Division, Unit } from "@/types/database";
 
 const MAX_BULK_CARDS = 20;
+
+const CARD_BADGE_STYLES: Record<CardEffectiveState, string> = {
+  active: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  expiring_soon: "border-amber-300 bg-amber-50 text-amber-900",
+  expired: "border-red-200 bg-red-50 text-red-800",
+  cancelled: "border-red-300 bg-red-100 text-red-900",
+};
 
 export interface ApprovedCardListItem {
   id: string;
@@ -35,6 +46,8 @@ export interface ApprovedCardListItem {
   unitName: string | null;
   aidTypeLabel: string;
   approvalDate: string | null;
+  cardStatus: CardStatus;
+  cardValidUntil: string | null;
 }
 
 interface ApprovedIdCardsListProps {
@@ -64,39 +77,63 @@ export function ApprovedIdCardsList({
   const { locale, t } = useI18n();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [limitWarning, setLimitWarning] = useState(false);
+  const [cancelledNotice, setCancelledNotice] = useState(false);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const pageIds = useMemo(() => items.map((item) => item.id), [items]);
+  const printablePageIds = useMemo(
+    () =>
+      items
+        .filter(
+          (item) =>
+            getCardEffectiveState(item.cardStatus, item.cardValidUntil) !==
+            "cancelled"
+        )
+        .map((item) => item.id),
+    [items]
+  );
+  const hasCancelledOnPage = printablePageIds.length < items.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   const allOnPageSelected =
-    pageIds.length > 0 &&
-    pageIds
+    printablePageIds.length > 0 &&
+    printablePageIds
       .slice(0, MAX_BULK_CARDS)
       .every((id) => selectedSet.has(id));
 
-  function toggleOne(id: string) {
+  function toggleOne(item: ApprovedCardListItem) {
     setLimitWarning(false);
+    const isCancelled =
+      getCardEffectiveState(item.cardStatus, item.cardValidUntil) ===
+      "cancelled";
+    if (isCancelled) {
+      setCancelledNotice(true);
+      return;
+    }
+
+    setCancelledNotice(false);
     setSelectedIds((prev) => {
-      if (prev.includes(id)) {
-        return prev.filter((item) => item !== id);
+      if (prev.includes(item.id)) {
+        return prev.filter((x) => x !== item.id);
       }
       if (prev.length >= MAX_BULK_CARDS) {
         setLimitWarning(true);
         return prev;
       }
-      return [...prev, id];
+      return [...prev, item.id];
     });
   }
 
   function toggleSelectAllPage() {
     setLimitWarning(false);
+    setCancelledNotice(hasCancelledOnPage && !allOnPageSelected);
     if (allOnPageSelected) {
-      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+      setSelectedIds((prev) =>
+        prev.filter((id) => !printablePageIds.includes(id))
+      );
       return;
     }
 
-    const merged = Array.from(new Set([...selectedIds, ...pageIds]));
+    const merged = Array.from(new Set([...selectedIds, ...printablePageIds]));
     if (merged.length > MAX_BULK_CARDS) {
       setLimitWarning(true);
       setSelectedIds(merged.slice(0, MAX_BULK_CARDS));
@@ -106,6 +143,16 @@ export function ApprovedIdCardsList({
   }
 
   function handlePrintSelected() {
+    const cancelledSelected = items.filter(
+      (item) =>
+        selectedSet.has(item.id) &&
+        getCardEffectiveState(item.cardStatus, item.cardValidUntil) ===
+          "cancelled"
+    );
+    if (cancelledSelected.length > 0) {
+      setCancelledNotice(true);
+      return;
+    }
     if (selectedIds.length === 0) return;
     const idsParam = selectedIds.slice(0, MAX_BULK_CARDS).join(",");
     router.push(`/id-cards/print?ids=${encodeURIComponent(idsParam)}`);
@@ -153,6 +200,16 @@ export function ApprovedIdCardsList({
         </div>
       )}
 
+      {cancelledNotice && (
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+          <span>{t.idCards.cancelledBulkNotice}</span>
+        </div>
+      )}
+
       <BeneficiaryFilterBar
         basePath="/id-cards"
         role="super_admin"
@@ -164,6 +221,7 @@ export function ApprovedIdCardsList({
         aidTypes={aidTypes}
         totalCount={totalCount}
         showStatusFilter={false}
+        showCardStateFilter
         includeIdSort
       />
 
@@ -195,6 +253,11 @@ export function ApprovedIdCardsList({
           {/* Mobile Cards */}
           <div className="grid gap-3 md:hidden">
             {items.map((item) => {
+              const cardState = getCardEffectiveState(
+                item.cardStatus,
+                item.cardValidUntil
+              );
+              const isCancelled = cardState === "cancelled";
               const checked = selectedSet.has(item.id);
               return (
                 <div
@@ -209,14 +272,28 @@ export function ApprovedIdCardsList({
                     <input
                       type="checkbox"
                       checked={checked}
-                      onChange={() => toggleOne(item.id)}
+                      onChange={() => toggleOne(item)}
                       aria-label={item.full_name}
-                      className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                      title={
+                        isCancelled ? t.idCards.cancelledBulkNotice : undefined
+                      }
+                      className={`mt-1 h-5 w-5 shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600 ${
+                        isCancelled ? "cursor-not-allowed opacity-50" : ""
+                      }`}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="font-mono text-sm font-bold text-emerald-800">
-                        {item.id_number || "—"}
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-mono text-sm font-bold text-emerald-800">
+                          {item.id_number || "—"}
+                        </p>
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                            CARD_BADGE_STYLES[cardState]
+                          }`}
+                        >
+                          {t.cardLifecycle.states[cardState]}
+                        </span>
+                      </div>
                       <p className="mt-0.5 truncate text-base font-semibold text-slate-900">
                         {item.full_name}
                       </p>
@@ -231,6 +308,12 @@ export function ApprovedIdCardsList({
                         {t.idCards.divisionLabel}: {item.divisionName || "—"} ·{" "}
                         {t.idCards.unitLabel}: {item.unitName || "—"}
                       </p>
+                      {item.cardValidUntil && (
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {t.idCards.validUntilLabel}:{" "}
+                          {formatDate(item.cardValidUntil, locale)}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -268,6 +351,7 @@ export function ApprovedIdCardsList({
                   <th className="px-4 py-3.5">{t.idCards.divisionLabel}</th>
                   <th className="px-4 py-3.5">{t.idCards.unitLabel}</th>
                   <th className="px-4 py-3.5">{t.idCards.aidTypeLabel}</th>
+                  <th className="px-4 py-3.5">{t.idCards.cardStatusColumn}</th>
                   <th className="px-4 py-3.5">
                     {t.idCards.approvedDateColumn}
                   </th>
@@ -278,6 +362,11 @@ export function ApprovedIdCardsList({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {items.map((item) => {
+                  const cardState = getCardEffectiveState(
+                    item.cardStatus,
+                    item.cardValidUntil
+                  );
+                  const isCancelled = cardState === "cancelled";
                   const checked = selectedSet.has(item.id);
                   return (
                     <tr
@@ -290,9 +379,16 @@ export function ApprovedIdCardsList({
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={() => toggleOne(item.id)}
+                          onChange={() => toggleOne(item)}
                           aria-label={item.full_name}
-                          className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                          title={
+                            isCancelled
+                              ? t.idCards.cancelledBulkNotice
+                              : undefined
+                          }
+                          className={`h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600 ${
+                            isCancelled ? "cursor-not-allowed opacity-50" : ""
+                          }`}
                         />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 font-mono font-semibold text-emerald-800">
@@ -310,8 +406,24 @@ export function ApprovedIdCardsList({
                       <td className="px-4 py-3.5 text-slate-600">
                         {item.unitName || "—"}
                       </td>
-                      <td className="px-4 py-3.5 text-emerald-700 font-medium">
+                      <td className="px-4 py-3.5 font-medium text-emerald-700">
                         {item.aidTypeLabel}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <div className="space-y-0.5">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                              CARD_BADGE_STYLES[cardState]
+                            }`}
+                          >
+                            {t.cardLifecycle.states[cardState]}
+                          </span>
+                          {item.cardValidUntil && (
+                            <p className="text-[11px] text-slate-500">
+                              {formatDate(item.cardValidUntil, locale)}
+                            </p>
+                          )}
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">
                         {formatDate(item.approvalDate, locale)}

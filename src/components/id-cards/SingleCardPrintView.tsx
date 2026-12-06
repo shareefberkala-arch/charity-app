@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Printer } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Printer } from "lucide-react";
 import {
   CardCutGuide,
   IdCardBack,
@@ -24,6 +24,7 @@ export function SingleCardPrintView({
   const { t } = useI18n();
   const printAreaRef = useRef<HTMLDivElement | null>(null);
   const [imagesReady, setImagesReady] = useState(false);
+  const isCancelled = card.cardStatus === "cancelled";
 
   useEffect(() => {
     let active = true;
@@ -88,6 +89,22 @@ export function SingleCardPrintView({
             : t.idCards.waitingForImages}
         </button>
       </div>
+
+      {/* Cancelled Card Notice */}
+      {isCancelled && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-900"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <div>
+            <p className="font-bold">{t.idCards.cancelledPageNoticeTitle}</p>
+            <p className="mt-0.5 text-red-800">
+              {t.idCards.cancelledPageNoticeBody}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Printable Cards Container: side by side, 10mm gap, centred on A4 */}
       <div

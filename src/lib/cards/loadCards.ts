@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CardRenderData } from "@/components/id-cards/IdCardFace";
 import { parsePositiveInt } from "@/lib/applications/filters";
 import { loadDivisions, loadUnits } from "@/lib/applications/lookups";
+import { normalizeCardStatus } from "@/lib/cards/lifecycle";
 import { buildVerifyUrl, generateQrSvg } from "@/lib/cards/qr";
 import { formatDate, type Locale } from "@/lib/i18n";
 import { getServerTranslations } from "@/lib/i18n/server";
@@ -146,6 +147,10 @@ export async function buildCardRenderList(
       unitLabel: unit?.name ?? null,
       teamCode,
       issueDate: formatIssueDate(b, locale),
+      validUntilLabel: b.card_valid_until
+        ? formatDate(b.card_valid_until, locale)
+        : null,
+      cardStatus: normalizeCardStatus(b.card_status),
       signedPhotoUrl: b.photo_path
         ? signedUrlMap.get(b.photo_path) ?? null
         : null,

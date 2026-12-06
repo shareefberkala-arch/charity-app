@@ -1,3 +1,9 @@
+import {
+  VALID_CARD_STATE_FILTERS,
+  addDaysIsoUtc,
+  getTodayIsoUtc,
+  type CardStateFilterOption,
+} from "@/lib/cards/lifecycle";
 import type { BeneficiaryStatus, UserRole } from "@/types/database";
 
 export const APPLICATIONS_PAGE_SIZE = 25;
@@ -15,6 +21,7 @@ export type EnteredByFilterOption = "all" | "admin" | "team";
 
 export interface BeneficiaryListFilters {
   status: string;
+  cardState: CardStateFilterOption;
   district: string;
   division: string;
   unit: string;
@@ -82,6 +89,13 @@ export function parseBeneficiaryFilters(
     ? rawStatus
     : options.defaultStatus;
 
+  const rawCardState = String(raw.cardState ?? "all").trim();
+  const cardState: CardStateFilterOption = VALID_CARD_STATE_FILTERS.has(
+    rawCardState
+  )
+    ? (rawCardState as CardStateFilterOption)
+    : "all";
+
   const parsedDistrict = parsePositiveInt(raw.district);
   const district = parsedDistrict ? String(parsedDistrict) : "all";
 
@@ -119,6 +133,7 @@ export function parseBeneficiaryFilters(
 
   return {
     status,
+    cardState,
     district,
     division,
     unit,
@@ -145,6 +160,28 @@ export function applyBeneficiaryFilters<T extends Record<string, any>>(
 
   if (filters.status !== "all") {
     next = next.eq("status", filters.status as BeneficiaryStatus);
+  }
+
+  if (filters.cardState && filters.cardState !== "all") {
+    const todayIso = getTodayIsoUtc();
+    const in30DaysIso = addDaysIsoUtc(30);
+
+    if (filters.cardState === "cancelled") {
+      next = next.eq("card_status", "cancelled");
+    } else if (filters.cardState === "expired") {
+      next = next
+        .eq("card_status", "active")
+        .lt("card_valid_until", todayIso);
+    } else if (filters.cardState === "expiring_soon") {
+      next = next
+        .eq("card_status", "active")
+        .gte("card_valid_until", todayIso)
+        .lte("card_valid_until", in30DaysIso);
+    } else if (filters.cardState === "active") {
+      next = next
+        .eq("card_status", "active")
+        .or(`card_valid_until.is.null,card_valid_until.gte.${todayIso}`);
+    }
   }
 
   if (role === "super_admin" && filters.district !== "all") {
@@ -276,6 +313,9 @@ export function buildFilterQueryString(
 
   if (options.includeStatus !== false && filters.status) {
     params.set("status", filters.status);
+  }
+  if (filters.cardState && filters.cardState !== "all") {
+    params.set("cardState", filters.cardState);
   }
   if (filters.district && filters.district !== "all") {
     params.set("district", filters.district);

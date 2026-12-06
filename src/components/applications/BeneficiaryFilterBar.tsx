@@ -12,6 +12,7 @@ import {
   type EnteredByFilterOption,
   type FilterTeamOption,
 } from "@/lib/applications/filters";
+import type { CardStateFilterOption } from "@/lib/cards/lifecycle";
 import { formatNumber } from "@/lib/i18n";
 import type {
   BeneficiaryStatus,
@@ -38,6 +39,7 @@ interface BeneficiaryFilterBarProps {
   aidTypes: AidTypeFilterOption[];
   totalCount?: number;
   showStatusFilter?: boolean;
+  showCardStateFilter?: boolean;
   defaultStatus?: string;
   includeIdSort?: boolean;
 }
@@ -63,6 +65,7 @@ export function BeneficiaryFilterBar({
   aidTypes,
   totalCount,
   showStatusFilter = true,
+  showCardStateFilter = false,
   defaultStatus = "submitted",
   includeIdSort = false,
 }: BeneficiaryFilterBarProps) {
@@ -141,6 +144,7 @@ export function BeneficiaryFilterBar({
 
   const hasActiveFilters =
     Boolean(filters.q) ||
+    filters.cardState !== "all" ||
     filters.district !== "all" ||
     filters.division !== "all" ||
     filters.unit !== "all" ||
@@ -196,6 +200,29 @@ export function BeneficiaryFilterBar({
               className="min-h-11 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
             />
           </div>
+
+          {/* Card State (ID cards list) */}
+          {showCardStateFilter && (
+            <select
+              aria-label={t.filters.cardStateLabel}
+              value={filters.cardState}
+              onChange={(e) =>
+                applyAndNavigate({
+                  cardState: e.target.value as CardStateFilterOption,
+                  page: 1,
+                })
+              }
+              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+            >
+              <option value="all">{t.filters.cardStateAll}</option>
+              <option value="active">{t.filters.cardStateActive}</option>
+              <option value="expiring_soon">
+                {t.filters.cardStateExpiringSoon}
+              </option>
+              <option value="expired">{t.filters.cardStateExpired}</option>
+              <option value="cancelled">{t.filters.cardStateCancelled}</option>
+            </select>
+          )}
 
           {/* Aid Type */}
           <select

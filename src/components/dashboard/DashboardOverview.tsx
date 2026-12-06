@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Clock, Shield } from "lucide-react";
+import { ArrowRight, Ban, CalendarClock, Clock, Shield } from "lucide-react";
 import { formatNumber } from "@/lib/i18n";
 import { getServerTranslations } from "@/lib/i18n/server";
 import type { DashboardMetrics } from "@/lib/dashboard/metrics";
@@ -151,6 +151,59 @@ export async function DashboardOverview({
             {t.dashboard.pendingReviewAction}
             <ArrowRight className="h-4 w-4" />
           </Link>
+        </div>
+      )}
+
+      {/* ID Card Lifecycle Summary Cards (super_admin only) */}
+      {profile.role === "super_admin" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white">
+                <CalendarClock className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                  {t.dashboard.expiringCardsTitle}
+                </p>
+                <p className="text-2xl font-bold text-amber-950">
+                  {formatNumber(metrics.expiringCards30Days, locale)}
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/id-cards?cardState=expiring_soon"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+            >
+              {t.dashboard.viewCardsAction}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50/70 p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white">
+                <Ban className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-red-800">
+                  {t.dashboard.cancelledCardsTitle}
+                </p>
+                <p className="text-2xl font-bold text-red-950">
+                  {formatNumber(metrics.cancelledCards, locale)}
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/id-cards?cardState=cancelled"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-red-600 px-3.5 text-xs font-semibold text-white transition hover:bg-red-700"
+            >
+              {t.dashboard.viewCardsAction}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
       )}
 

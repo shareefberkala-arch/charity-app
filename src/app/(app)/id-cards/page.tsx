@@ -19,6 +19,7 @@ import {
   resolveAidTypeLabel,
 } from "@/lib/applications/lookups";
 import { requireRole } from "@/lib/auth/session";
+import { normalizeCardStatus } from "@/lib/cards/lifecycle";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -167,6 +168,8 @@ export default async function ApprovedIdCardsPage({
       unitName: unit?.name ?? null,
       aidTypeLabel: resolveAidTypeLabel(row.aid_type, aidLabelMap),
       approvalDate: row.approved_at ?? row.updated_at ?? row.created_at ?? null,
+      cardStatus: normalizeCardStatus(row.card_status),
+      cardValidUntil: row.card_valid_until ?? null,
     };
   });
 

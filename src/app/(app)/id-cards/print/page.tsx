@@ -1,8 +1,13 @@
+import { unstable_noStore as noStore } from "next/cache";
 import { BulkCardsPrintView } from "@/components/id-cards/BulkCardsPrintView";
 import { requireRole } from "@/lib/auth/session";
+import { normalizeCardStatus } from "@/lib/cards/lifecycle";
 import { buildCardRenderList } from "@/lib/cards/loadCards";
 import { createClient } from "@/lib/supabase/server";
 import type { Beneficiary } from "@/types/database";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 const MAX_BATCH = 20;
 const UUID_REGEX =
@@ -13,6 +18,8 @@ export default async function BulkPrintIdCardsPage({
 }: {
   searchParams: Promise<{ ids?: string }>;
 }) {
+  noStore();
+
   const [, params] = await Promise.all([
     requireRole(["super_admin"]),
     searchParams,
@@ -28,7 +35,13 @@ export default async function BulkPrintIdCardsPage({
   const batchIds = uniqueIds.slice(0, MAX_BATCH);
 
   if (batchIds.length === 0) {
-    return <BulkCardsPrintView cards={[]} wasTruncated={false} />;
+    return (
+      <BulkCardsPrintView
+        cards={[]}
+        wasTruncated={false}
+        skippedCancelledCount={0}
+      />
+    );
   }
 
   const supabase = await createClient();
@@ -42,12 +55,24 @@ export default async function BulkPrintIdCardsPage({
     ((data as Beneficiary[]) ?? []).map((b) => [String(b.id), b])
   );
 
-  // Preserve requested selection order and skip any unapproved/missing entries.
-  const ordered = batchIds
+  // Preserve requested selection order and skip unapproved/missing entries.
+  const orderedAll = batchIds
     .map((id) => byId.get(id))
     .filter((b): b is Beneficiary => Boolean(b && b.verify_token));
 
-  const cards = await buildCardRenderList(supabase, ordered);
+  // Never bulk-print cancelled cards.
+  const printable = orderedAll.filter(
+    (b) => normalizeCardStatus(b.card_status) !== "cancelled"
+  );
+  const skippedCancelledCount = orderedAll.length - printable.length;
 
-  return <BulkCardsPrintView cards={cards} wasTruncated={wasTruncated} />;
+  const cards = await buildCardRenderList(supabase, printable);
+
+  return (
+    <BulkCardsPrintView
+      cards={cards}
+      wasTruncated={wasTruncated}
+      skippedCancelledCount={skippedCancelledCount}
+    />
+  );
 }

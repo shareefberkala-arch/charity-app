@@ -46,3 +46,16 @@ Please review the Malayalam (`ml`) and Kannada (`kn`) translations listed below 
 | `applications.entryReasonLabel` | Reason for adding this application | ಈ ಅರ್ಜಿಯನ್ನು ಸೇರಿಸಲು ಕಾರಣ | Check formal administrative tone. |
 | `adminRemarks.remarksSectionSubtitle` | Append-only internal remarks visible only to Super Admins. | ಸೂಪರ್ ಅಡ್ಮಿನ್‌ಗಳಿಗೆ ಮಾತ್ರ ಕಾಣುವ ಆಂತರಿಕ ಟಿಪ್ಪಣಿಗಳು (ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ). | Used "(ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ)" for append-only behavior. |
 | `divisionsPage.bulkImportSubtitle` | Paste one entry per line: "Division, Unit" or "Division". | ಪ್ರತಿ ಸಾಲಿನಲ್ಲಿ "Division, Unit" ಅಥವಾ "Division" ನಮೂದಿಸಿ. | Kept `"Division, Unit"` in English so users match the comma delimiter accurately. |
+
+## Phase 7C (ID Card Lifecycle) Additions
+
+| Language | Key | English | Current Translation | Why Unsure |
+| --- | --- | --- | --- | --- |
+| `ml` | `cardLifecycle.reissueButton` | Reissue | വീണ്ടും നൽകുക (Reissue) | Included English `(Reissue)` alongside `"വീണ്ടും നൽകുക"` because `"പുനർവിതരണം"` can feel overly formal for office staff; confirm preference. |
+| `ml` | `cardLifecycle.reissueCountLabel` | Reissue Count | പുനർവിതരണ എണ്ണം | Verify whether `"പുനർവിതരണ എണ്ണം"` or `"വീണ്ടും നൽകിയ എണ്ണം"` is clearer. |
+| `ml` | `cardLifecycle.reactivateButton` | Reactivate | വീണ്ടും സജീവമാക്കുക | Verify tone for restoring a cancelled ID card (`"വീണ്ടും സജീവമാക്കുക"` vs `"പുനഃസ്ഥാപിക്കുക"`). |
+| `ml` | `idCards.validUntilLabel` / `verify.validUntilLabel` | Valid until / Valid Until | കാലാവധി | Short label `"കാലാവധി"` chosen to fit cleanly on the CR80 `85.6 × 54 mm` card; confirm vs `"കാലാവധി തീയതി"`. |
+| `kn` | `cardLifecycle.reissueButton` | Reissue | ಮರು-ನೀಡಿ (Reissue) | Added English `(Reissue)` beside `"ಮರು-ನೀಡಿ"` vs `"ಮರು-ವಿತರಿಸಿ"` for administrative clarity; confirm preference. |
+| `kn` | `cardLifecycle.reissueCountLabel` | Reissue Count | ಮರು-ವಿತರಣೆ ಸಂಖ್ಯೆ | Confirm `"ಮರು-ವಿತರಣೆ ಸಂಖ್ಯೆ"` vs `"ಮರು-ನೀಡಿಕೆ ಸಂಖ್ಯೆ"`. |
+| `kn` | `cardLifecycle.reactivateSubmitButton` | Confirm Reactivate | ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ದೃಢೀಕರಿಸಿ | Verify naturalness of `"ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ದೃಢೀಕರಿಸಿ"` in confirmation dialogs. |
+| `kn` | `idCards.validUntilLabel` | Valid until | ಮಾನ್ಯತೆ | Short form `"ಮಾನ್ಯತೆ"` kept concise for CR80 `85.6 × 54 mm` card space; confirm vs `"ಮಾನ್ಯತೆ ಅವಧಿ"`. |

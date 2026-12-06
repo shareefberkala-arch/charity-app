@@ -5,6 +5,7 @@ import { OrgBannerBand } from "@/components/common/OrgBanner";
 import { OrgLogo } from "@/components/common/OrgLogo";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { getOrganizationName } from "@/config/organization";
+import { getCardEffectiveState } from "@/lib/cards/lifecycle";
 import { formatDate } from "@/lib/i18n";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { createAnonClient } from "@/lib/supabase/anon";
@@ -75,66 +76,115 @@ export default async function VerifyIdCardPage({
           </div>
         </div>
 
-        {verified ? (
-          <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
-              <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
-              <div>
-                <h1 className="text-lg font-bold text-emerald-900">
-                  {t.verify.validTitle}
-                </h1>
-                <p className="mt-0.5 text-xs text-emerald-800">
-                  {t.verify.validSubtitle}
-                </p>
-              </div>
+        {verified ? (() => {
+          const validUntil = verified.valid_until
+            ? String(verified.valid_until).trim()
+            : null;
+          const cardState = getCardEffectiveState(
+            verified.card_status,
+            validUntil
+          );
+          const isCancelled = cardState === "cancelled";
+          const isExpired = cardState === "expired";
+
+          return (
+            <div className="space-y-4">
+              {isCancelled ? (
+                <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-950">
+                  <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-red-600" />
+                  <div>
+                    <h1 className="text-lg font-bold text-red-900">
+                      {t.verify.cancelledTitle}
+                    </h1>
+                    <p className="mt-0.5 text-xs text-red-800">
+                      {t.verify.cancelledSubtitle}
+                    </p>
+                  </div>
+                </div>
+              ) : isExpired ? (
+                <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-950">
+                  <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-red-600" />
+                  <div>
+                    <h1 className="text-lg font-bold text-red-900">
+                      {t.verify.expiredTitle}
+                    </h1>
+                    <p className="mt-0.5 text-xs text-red-800">
+                      {t.verify.expiredSubtitle}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
+                  <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+                  <div>
+                    <h1 className="text-lg font-bold text-emerald-900">
+                      {t.verify.validTitle}
+                    </h1>
+                    <p className="mt-0.5 text-xs text-emerald-800">
+                      {t.verify.validSubtitle}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <dl className="space-y-3 rounded-2xl bg-slate-50 p-4">
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">
+                    {t.verify.nameLabel}
+                  </dt>
+                  <dd className="mt-0.5 text-base font-bold text-slate-900">
+                    {verified.full_name || "—"}
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">
+                    {t.verify.idNumberLabel}
+                  </dt>
+                  <dd className="mt-0.5 font-mono text-base font-bold text-emerald-800">
+                    {verified.id_number || "—"}
+                  </dd>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <dt className="text-xs font-medium text-slate-500">
+                      {t.verify.districtLabel}
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {verified.district_name || "—"}
+                    </dd>
+                  </div>
+
+                  <div>
+                    <dt className="text-xs font-medium text-slate-500">
+                      {t.verify.approvedDateLabel}
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(verified.approved_on, locale)}
+                    </dd>
+                  </div>
+                </div>
+
+                {validUntil && (
+                  <div>
+                    <dt className="text-xs font-medium text-slate-500">
+                      {t.verify.validUntilLabel}
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(validUntil, locale)}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
+              <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                {getOrganizationName(locale)}
+              </p>
             </div>
-
-            <dl className="space-y-3 rounded-2xl bg-slate-50 p-4">
-              <div>
-                <dt className="text-xs font-medium text-slate-500">
-                  {t.verify.nameLabel}
-                </dt>
-                <dd className="mt-0.5 text-base font-bold text-slate-900">
-                  {verified.full_name || "—"}
-                </dd>
-              </div>
-
-              <div>
-                <dt className="text-xs font-medium text-slate-500">
-                  {t.verify.idNumberLabel}
-                </dt>
-                <dd className="mt-0.5 font-mono text-base font-bold text-emerald-800">
-                  {verified.id_number || "—"}
-                </dd>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <dt className="text-xs font-medium text-slate-500">
-                    {t.verify.districtLabel}
-                  </dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {verified.district_name || "—"}
-                  </dd>
-                </div>
-
-                <div>
-                  <dt className="text-xs font-medium text-slate-500">
-                    {t.verify.approvedDateLabel}
-                  </dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {formatDate(verified.approved_on, locale)}
-                  </dd>
-                </div>
-              </div>
-            </dl>
-
-            <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              {getOrganizationName(locale)}
-            </p>
-          </div>
-        ) : (
+          );
+        })() : (
           <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-950">
             <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-red-600" />
             <div>

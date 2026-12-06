@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { User } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { ORGANIZATION, getOrganizationName } from "@/config/organization";
+import type { CardStatus } from "@/types/database";
 
 export interface CardRenderData {
   id: string;
@@ -14,6 +15,8 @@ export interface CardRenderData {
   unitLabel?: string | null;
   teamCode: string | null;
   issueDate: string;
+  validUntilLabel?: string | null;
+  cardStatus?: CardStatus;
   signedPhotoUrl: string | null;
   qrSvg: string;
 }
@@ -225,6 +228,10 @@ export function IdCardFront({
             <AdaptiveLabelRow
               label={t.idCards.issuedLabel}
               value={card.issueDate !== "—" ? card.issueDate : null}
+            />
+            <AdaptiveLabelRow
+              label={t.idCards.validUntilLabel}
+              value={card.validUntilLabel}
             />
           </div>
         </div>

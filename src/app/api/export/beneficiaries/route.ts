@@ -9,6 +9,10 @@ import {
   loadEnteredByScopeIds,
   loadUnits,
 } from "@/lib/applications/lookups";
+import {
+  getCardEffectiveState,
+  type CardEffectiveState,
+} from "@/lib/cards/lifecycle";
 import { isMfaMandatoryForRole } from "@/lib/config/security";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -164,9 +168,18 @@ export async function GET(request: NextRequest) {
     { header: "Team", key: "team", width: 22 },
     { header: "Aid Type", key: "aid_type", width: 20 },
     { header: "Status", key: "status", width: 14 },
+    { header: "Card Status", key: "card_status", width: 16 },
+    { header: "Card Valid Until", key: "card_valid_until", width: 16 },
     { header: "Submitted Date", key: "submitted_date", width: 16 },
     { header: "Approved Date", key: "approved_date", width: 16 },
   ];
+
+  const CARD_STATE_EXPORT_LABELS: Record<CardEffectiveState, string> = {
+    active: "Active",
+    expiring_soon: "Expiring soon",
+    expired: "Expired",
+    cancelled: "Cancelled",
+  };
 
   sheet.getRow(1).font = { bold: true };
 
@@ -200,6 +213,14 @@ export async function GET(request: NextRequest) {
       b.status === "approved"
         ? b.approved_at ?? b.updated_at ?? b.created_at ?? ""
         : "";
+    const cardStateLabel =
+      b.status === "approved"
+        ? CARD_STATE_EXPORT_LABELS[
+            getCardEffectiveState(b.card_status, b.card_valid_until)
+          ]
+        : "";
+    const cardValidUntilCell =
+      b.status === "approved" ? formatDateCell(b.card_valid_until) : "";
 
     sheet.addRow({
       id_number: sanitizeSpreadsheetCell(b.id_number ?? ""),
@@ -215,6 +236,8 @@ export async function GET(request: NextRequest) {
       team: sanitizeSpreadsheetCell(teamLabel),
       aid_type: sanitizeSpreadsheetCell(b.aid_type ?? ""),
       status: sanitizeSpreadsheetCell(b.status ?? ""),
+      card_status: sanitizeSpreadsheetCell(cardStateLabel),
+      card_valid_until: sanitizeSpreadsheetCell(cardValidUntilCell),
       submitted_date: sanitizeSpreadsheetCell(formatDateCell(submittedRaw)),
       approved_date: sanitizeSpreadsheetCell(formatDateCell(approvedRaw)),
     });

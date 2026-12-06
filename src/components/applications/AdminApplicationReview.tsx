@@ -19,6 +19,7 @@ import {
   approveBeneficiaryAction,
   reviewBeneficiaryAction,
 } from "@/app/(app)/applications/[id]/actions";
+import { CardLifecycleSection } from "@/components/applications/CardLifecycleSection";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { formatDate, formatDateTime } from "@/lib/i18n";
@@ -26,6 +27,7 @@ import type {
   ApplicationRemark,
   ApplicationRemarkKind,
   Beneficiary,
+  CardEvent,
   District,
   DuplicateMatchItem,
   Profile,
@@ -44,6 +46,7 @@ interface AdminApplicationReviewProps {
   canEdit?: boolean;
   possibleDuplicates?: DuplicateMatchItem[];
   initialRemarks?: ApplicationRemark[];
+  initialCardEvents?: CardEvent[];
 }
 
 type PendingAction = "approve" | "returned" | "rejected" | null;
@@ -67,6 +70,7 @@ export function AdminApplicationReview({
   canEdit = false,
   possibleDuplicates = [],
   initialRemarks = [],
+  initialCardEvents = [],
 }: AdminApplicationReviewProps) {
   const router = useRouter();
   const { locale, t } = useI18n();
@@ -682,6 +686,17 @@ export function AdminApplicationReview({
             </div>
           )}
         </div>
+      )}
+
+      {status === "approved" && (
+        <CardLifecycleSection
+          beneficiaryId={String(beneficiary.id)}
+          idNumber={idNumber}
+          initialCardStatus={beneficiary.card_status}
+          initialValidUntil={beneficiary.card_valid_until}
+          initialReissueCount={beneficiary.card_reissue_count}
+          initialEvents={initialCardEvents}
+        />
       )}
 
       {/* Admin-only Append-only Remarks Section */}

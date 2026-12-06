@@ -16,6 +16,7 @@ import { formatNumber } from "@/lib/i18n";
 interface BulkCardsPrintViewProps {
   cards: CardRenderData[];
   wasTruncated: boolean;
+  skippedCancelledCount?: number;
 }
 
 const CARDS_PER_SHEET = 8; // 2 columns x 4 rows per A4 sheet
@@ -23,6 +24,7 @@ const CARDS_PER_SHEET = 8; // 2 columns x 4 rows per A4 sheet
 export function BulkCardsPrintView({
   cards,
   wasTruncated,
+  skippedCancelledCount = 0,
 }: BulkCardsPrintViewProps) {
   const { locale, t } = useI18n();
   const printAreaRef = useRef<HTMLDivElement | null>(null);
@@ -139,6 +141,19 @@ export function BulkCardsPrintView({
         <div className="flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 print:hidden">
           <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
           <span>{t.idCards.bulkLimitTruncated}</span>
+        </div>
+      )}
+
+      {skippedCancelledCount > 0 && (
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900 print:hidden"
+        >
+          <AlertTriangle className="h-5 w-5 shrink-0 text-red-600" />
+          <span>
+            {formatNumber(skippedCancelledCount, locale)}{" "}
+            {t.idCards.cancelledBulkExcluded}
+          </span>
         </div>
       )}
 

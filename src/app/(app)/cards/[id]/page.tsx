@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_noStore as noStore } from "next/cache";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { SingleCardPrintView } from "@/components/id-cards/SingleCardPrintView";
@@ -8,11 +9,16 @@ import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Beneficiary } from "@/types/database";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export default async function SingleIdCardPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  noStore();
+
   const [profile, { id }, { t }] = await Promise.all([
     requireRole(["super_admin", "team_leader"]),
     params,
