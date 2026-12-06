@@ -6,7 +6,12 @@ export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const pathname = request.nextUrl.pathname;
-  if (pathname === "/verify" || pathname.startsWith("/verify/")) {
+  if (
+    pathname === "/verify" ||
+    pathname.startsWith("/verify/") ||
+    pathname === "/offline" ||
+    pathname === "/sw.js"
+  ) {
     return supabaseResponse;
   }
 

@@ -15,6 +15,7 @@ import {
   BeneficiaryFilterBar,
   type AidTypeFilterOption,
 } from "@/components/applications/BeneficiaryFilterBar";
+import { OfflineDraftsSection } from "@/components/applications/OfflineDraftsSection";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import {
@@ -34,6 +35,7 @@ export interface BeneficiaryListItem extends Beneficiary {
 }
 
 interface ApplicationsListProps {
+  userId: string;
   applications: BeneficiaryListItem[];
   role: UserRole;
   fixedDistrictId?: number | null;
@@ -47,6 +49,7 @@ interface ApplicationsListProps {
 }
 
 export function ApplicationsList({
+  userId,
   applications,
   role,
   fixedDistrictId = null,
@@ -108,6 +111,8 @@ export function ApplicationsList({
         defaultStatus="all"
         includeIdSort
       />
+
+      <OfflineDraftsSection userId={userId} />
 
       {applications.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { securityConfig } from "@/lib/config/security";
+import { clearOfflineStorageAndCaches } from "@/lib/offline/cleanup";
 import { createClient } from "@/lib/supabase/client";
 
 export const LAST_ACTIVITY_STORAGE_KEY = "charity_care_last_activity";
@@ -40,6 +41,7 @@ export function SessionTimeoutGuard() {
     if (signingOutRef.current) return;
     signingOutRef.current = true;
     clearSessionActivity();
+    await clearOfflineStorageAndCaches();
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.assign("/login?timeout=1");

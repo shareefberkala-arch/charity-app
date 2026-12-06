@@ -265,6 +265,7 @@ export default async function ApplicationsPage({
 
     return (
       <AdminApplicationsList
+        userId={String(profile.id)}
         applications={adminItems}
         districts={districts}
         divisions={divisionsList}
@@ -301,6 +302,7 @@ export default async function ApplicationsPage({
 
   return (
     <ApplicationsList
+      userId={String(profile.id)}
       applications={listItems}
       role={profile.role}
       fixedDistrictId={profile.district_id ?? null}

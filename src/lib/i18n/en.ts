@@ -705,6 +705,33 @@ export const en = {
     updatedSuccess: "Aid type updated successfully.",
     emptyState: "No aid types configured yet.",
   },
+  offline: {
+    statusOnline: "Online",
+    statusOffline: "Offline",
+    offlineBanner:
+      "You are offline. New application drafts are saved on this device and upload automatically when connected.",
+    backOnlineBanner: "Back online.",
+    syncingBanner: "Uploading offline drafts...",
+    pendingCountLabel: "waiting to upload",
+    updateAvailable: "Update available, reload",
+    reloadButton: "Reload",
+    waitingToUploadBadge: "Waiting to upload",
+    syncingBadge: "Uploading...",
+    uploadFailedBadge: "Upload failed",
+    retryUploadButton: "Retry",
+    removeLocalDraftButton: "Discard",
+    savedOfflineDraftSuccess:
+      "Saved locally on this device. It will upload automatically as a draft when you are back online.",
+    submitDisabledOffline:
+      "Submitting requires an internet connection. Save as draft offline and submit after it uploads.",
+    offlineDraftsSectionTitle: "Offline Drafts on This Device",
+    offlinePageTitle: "You are offline",
+    offlinePageBody:
+      "This page is not cached for offline viewing. Check your internet connection and try again.",
+    offlinePageRetry: "Try Again",
+    offlinePageBack: "Go Back",
+    offlineEditDraftLabel: "Open Offline Draft",
+  },
 } as const;
 
 type WidenLiterals<T> = T extends string

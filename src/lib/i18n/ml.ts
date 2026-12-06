@@ -697,4 +697,31 @@ export const ml: Translations = {
     updatedSuccess: "സഹായ വിഭാഗം വിജയകരമായി പുതുക്കി.",
     emptyState: "ഇതുവരെ സഹായ വിഭാഗങ്ങളൊന്നും ചേർത്തിട്ടില്ല.",
   },
+  offline: {
+    statusOnline: "ഓൺലൈൻ",
+    statusOffline: "ഓഫ്‌ലൈൻ",
+    offlineBanner:
+      "നിങ്ങൾ ഓഫ്‌ലൈനാണ്. പുതിയ ഡ്രാഫ്റ്റുകൾ ഈ ഉപകരണത്തിൽ സേവ് ചെയ്യപ്പെടുകയും ഇന്റർനെറ്റ് ലഭിക്കുമ്പോൾ സ്വയം അപ്‌ലോഡ് ആവുകയും ചെയ്യും.",
+    backOnlineBanner: "വീണ്ടും ഓൺലൈനായി.",
+    syncingBanner: "ഓഫ്‌ലൈൻ ഡ്രാഫ്റ്റുകൾ അപ്‌ലോഡ് ചെയ്യുന്നു...",
+    pendingCountLabel: "അപ്‌ലോഡ് കാത്തിരിക്കുന്നു",
+    updateAvailable: "പുതിയ അപ്‌ഡേറ്റ് ലഭ്യമാണ്, റീലോഡ് ചെയ്യുക",
+    reloadButton: "റീലോഡ്",
+    waitingToUploadBadge: "അപ്‌ലോഡ് കാത്തിരിക്കുന്നു",
+    syncingBadge: "അപ്‌ലോഡ് ചെയ്യുന്നു...",
+    uploadFailedBadge: "അപ്‌ലോഡ് പരാജയപ്പെട്ടു",
+    retryUploadButton: "വീണ്ടും ശ്രമിക്കുക",
+    removeLocalDraftButton: "നീക്കം ചെയ്യുക",
+    savedOfflineDraftSuccess:
+      "ഈ ഉപകരണത്തിൽ ഡ്രാഫ്റ്റായി സേവ് ചെയ്തു. ഇന്റർനെറ്റ് ലഭിക്കുമ്പോൾ ഇത് സ്വയം അപ്‌ലോഡ് ആകും.",
+    submitDisabledOffline:
+      "സമർപ്പിക്കാൻ ഇന്റർനെറ്റ് കണക്ഷൻ ആവശ്യമാണ്. ഓഫ്‌ലൈനിൽ ഡ്രാഫ്റ്റായി സേവ് ചെയ്ത ശേഷം അപ്‌ലോഡ് ആകുമ്പോൾ സമർപ്പിക്കുക.",
+    offlineDraftsSectionTitle: "ഈ ഉപകരണത്തിലെ ഓഫ്‌ലൈൻ ഡ്രാഫ്റ്റുകൾ",
+    offlinePageTitle: "നിങ്ങൾ ഓഫ്‌ലൈനാണ്",
+    offlinePageBody:
+      "ഈ പേജ് ഓഫ്‌ലൈനിൽ ലഭ്യമല്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.",
+    offlinePageRetry: "വീണ്ടും ശ്രമിക്കുക",
+    offlinePageBack: "തിരികെ പോകുക",
+    offlineEditDraftLabel: "ഓഫ്‌ലൈൻ ഡ്രാഫ്റ്റ് തുറക്കുക",
+  },
 };

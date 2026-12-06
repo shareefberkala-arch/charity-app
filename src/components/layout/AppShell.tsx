@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CreditCard,
   FilePlus2,
@@ -12,10 +12,13 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
+  RefreshCw,
   ScrollText,
   Shield,
   Tags,
   Users,
+  Wifi,
+  WifiOff,
 } from "lucide-react";
 import {
   clearSessionActivity,
@@ -25,8 +28,11 @@ import { OrgLogo } from "@/components/common/OrgLogo";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { useOfflineSync } from "@/components/pwa/OfflineSyncProvider";
 import { getOrganizationName } from "@/config/organization";
+import { formatNumber } from "@/lib/i18n";
 import { getNavItemsForRole, type NavIconName } from "@/lib/navigation";
+import { clearOfflineStorageAndCaches } from "@/lib/offline/cleanup";
 import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem, Profile } from "@/types/database";
 
@@ -75,7 +81,22 @@ export function AppShell({
   const pathname = usePathname();
   const { locale, t } = useI18n();
   const orgName = getOrganizationName(locale);
+  const {
+    isOnline,
+    justCameOnline,
+    offlineDrafts,
+    isSyncing,
+    setActiveUserId,
+  } = useOfflineSync();
   const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    const id = requiresGate ? null : String(profile.id);
+    setActiveUserId(id);
+    return () => {
+      setActiveUserId(null);
+    };
+  }, [profile.id, requiresGate, setActiveUserId]);
 
   const navItems = requiresGate ? [] : getNavItemsForRole(profile.role, t);
 
@@ -89,6 +110,7 @@ export function AppShell({
   async function handleSignOut() {
     setSigningOut(true);
     clearSessionActivity();
+    await clearOfflineStorageAndCaches();
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.assign("/login");
@@ -197,6 +219,20 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-3">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
+                isOnline
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-amber-300 bg-amber-50 text-amber-800"
+              }`}
+            >
+              {isOnline ? (
+                <Wifi className="h-3.5 w-3.5" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5" />
+              )}
+              {isOnline ? t.offline.statusOnline : t.offline.statusOffline}
+            </span>
             <LanguageSwitcher />
             {!requiresGate && (
               <NotificationBell
@@ -264,6 +300,39 @@ export function AppShell({
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 pb-24 sm:px-6 md:py-8 md:pb-10 print:m-0 print:max-w-none print:p-0">
+          {!isOnline ? (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-950 print:hidden"
+            >
+              <div className="flex items-center gap-2">
+                <WifiOff className="h-4 w-4 shrink-0 text-amber-700" />
+                <span>{t.offline.offlineBanner}</span>
+              </div>
+              {offlineDrafts.length > 0 && (
+                <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 font-semibold text-amber-950">
+                  {formatNumber(offlineDrafts.length, locale)}{" "}
+                  {t.offline.pendingCountLabel}
+                </span>
+              )}
+            </div>
+          ) : isSyncing ? (
+            <div
+              role="status"
+              className="mb-4 flex items-center gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-blue-900 print:hidden"
+            >
+              <RefreshCw className="h-4 w-4 shrink-0 animate-spin text-blue-700" />
+              <span>{t.offline.syncingBanner}</span>
+            </div>
+          ) : justCameOnline ? (
+            <div
+              role="status"
+              className="mb-4 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900 print:hidden"
+            >
+              <Wifi className="h-4 w-4 shrink-0 text-emerald-700" />
+              <span>{t.offline.backOnlineBanner}</span>
+            </div>
+          ) : null}
           {children}
         </main>
       </div>

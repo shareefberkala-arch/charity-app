@@ -698,4 +698,31 @@ export const kn: Translations = {
     updatedSuccess: "ನೆರವಿನ ವಿಧವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ.",
     emptyState: "ಇನ್ನೂ ಯಾವುದೇ ನೆರವಿನ ವಿಧಗಳನ್ನು ಸೇರಿಸಲಾಗಿಲ್ಲ.",
   },
+  offline: {
+    statusOnline: "ಆನ್‌ಲೈನ್",
+    statusOffline: "ಆಫ್‌ಲೈನ್",
+    offlineBanner:
+      "ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ. ಹೊಸ ಅರ್ಜಿಯ ಕರಡುಗಳನ್ನು ಈ ಸಾಧನದಲ್ಲಿ ಸೇವ್ ಮಾಡಲಾಗುತ್ತದೆ ಮತ್ತು ಇಂಟರ್ನೆಟ್ ಬಂದಾಗ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತದೆ.",
+    backOnlineBanner: "ಮತ್ತೆ ಆನ್‌ಲೈನ್‌ಗೆ ಬಂದಿದೆ.",
+    syncingBanner: "ಆಫ್‌ಲೈನ್ ಕರಡುಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...",
+    pendingCountLabel: "ಅಪ್‌ಲೋಡ್‌ಗೆ ಬಾಕಿ ಇದೆ",
+    updateAvailable: "ಹೊಸ ಅಪ್‌ಡೇಟ್ ಲಭ್ಯವಿದೆ, ಮರುಲೋಡ್ ಮಾಡಿ",
+    reloadButton: "ಮರುಲೋಡ್ ಮಾಡಿ",
+    waitingToUploadBadge: "ಅಪ್‌ಲೋಡ್‌ಗೆ ಕಾಯುತ್ತಿದೆ",
+    syncingBadge: "ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    uploadFailedBadge: "ಅಪ್‌ಲೋಡ್ ವಿಫಲವಾಗಿದೆ",
+    retryUploadButton: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    removeLocalDraftButton: "ತೆಗೆದುಹಾಕಿ",
+    savedOfflineDraftSuccess:
+      "ಈ ಸಾಧನದಲ್ಲಿ ಕರಡು ರೂಪದಲ್ಲಿ ಸೇವ್ ಮಾಡಲಾಗಿದೆ. ಇಂಟರ್ನೆಟ್ ಬಂದಾಗ ಇದು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತದೆ.",
+    submitDisabledOffline:
+      "ಸಲ್ಲಿಸಲು ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಅಗತ್ಯವಿದೆ. ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿ ಕರಡು ಸೇವ್ ಮಾಡಿ ಅಪ್‌ಲೋಡ್ ಆದ ನಂತರ ಸಲ್ಲಿಸಿ.",
+    offlineDraftsSectionTitle: "ಈ ಸಾಧನದಲ್ಲಿರುವ ಆಫ್‌ಲೈನ್ ಕರಡುಗಳು",
+    offlinePageTitle: "ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ",
+    offlinePageBody:
+      "ಈ ಪುಟವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ. ನಿಮ್ಮ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    offlinePageRetry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    offlinePageBack: "ಹಿಂದಕ್ಕೆ ಹೋಗಿ",
+    offlineEditDraftLabel: "ಆಫ್‌ಲೈನ್ ಕರಡು ತೆರೆಯಿರಿ",
+  },
 };

@@ -7,6 +7,7 @@ import {
   markSessionActivity,
 } from "@/components/auth/SessionTimeoutGuard";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { clearOfflineStorageAndCaches } from "@/lib/offline/cleanup";
 import { createClient } from "@/lib/supabase/client";
 
 export function MfaVerifyForm() {
@@ -83,6 +84,7 @@ export function MfaVerifyForm() {
 
   async function handleSignOut() {
     clearSessionActivity();
+    await clearOfflineStorageAndCaches();
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.assign("/login");

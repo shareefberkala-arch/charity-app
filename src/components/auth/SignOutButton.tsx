@@ -3,12 +3,14 @@
 import { LogOut } from "lucide-react";
 import { clearSessionActivity } from "@/components/auth/SessionTimeoutGuard";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { clearOfflineStorageAndCaches } from "@/lib/offline/cleanup";
 import { createClient } from "@/lib/supabase/client";
 
 export function SignOutButton() {
   const { t } = useI18n();
   async function handleSignOut() {
     clearSessionActivity();
+    await clearOfflineStorageAndCaches();
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.assign("/login");

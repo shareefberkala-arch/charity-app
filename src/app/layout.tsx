@@ -5,6 +5,7 @@ import {
   Noto_Sans_Malayalam,
 } from "next/font/google";
 import { I18nProvider } from "@/components/i18n/I18nProvider";
+import { OfflineSyncProvider } from "@/components/pwa/OfflineSyncProvider";
 import { ORGANIZATION, getOrganizationName } from "@/config/organization";
 import { getServerLocale, getServerTranslations } from "@/lib/i18n/server";
 import "./globals.css";
@@ -79,7 +80,9 @@ export default async function RootLayout({
       className={`${notoSans.variable} ${notoSansMalayalam.variable} ${notoSansKannada.variable}`}
     >
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
-        <I18nProvider initialLocale={locale}>{children}</I18nProvider>
+        <I18nProvider initialLocale={locale}>
+          <OfflineSyncProvider>{children}</OfflineSyncProvider>
+        </I18nProvider>
       </body>
     </html>
   );

@@ -8,7 +8,16 @@ import {
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function NewApplicationPage() {
+interface NewApplicationPageProps {
+  searchParams: Promise<{
+    localDraft?: string;
+  }>;
+}
+
+export default async function NewApplicationPage({
+  searchParams,
+}: NewApplicationPageProps) {
+  const params = await searchParams;
   const profile = await requireRole([
     "super_admin",
     "team_member",
@@ -36,6 +45,7 @@ export default async function NewApplicationPage() {
       initialUnits={units}
       initialAidTypes={aidTypes}
       enteredByAdmin={isSuperAdmin}
+      localDraftId={params.localDraft ?? null}
     />
   );
 }

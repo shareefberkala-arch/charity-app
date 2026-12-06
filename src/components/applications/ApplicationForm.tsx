@@ -28,6 +28,7 @@ import {
 } from "@/components/applications/InlineLookupModals";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { useOfflineSync } from "@/components/pwa/OfflineSyncProvider";
 import { findDuplicateBeneficiaries } from "@/lib/applications/duplicates";
 import { parsePositiveInt } from "@/lib/applications/filters";
 import {
@@ -37,6 +38,14 @@ import {
 } from "@/lib/applications/lookups";
 import type { Translations } from "@/lib/i18n";
 import { compressImageToJpeg } from "@/lib/image/compressImage";
+import {
+  deleteOfflineDraft,
+  getOfflineDraft,
+  loadCachedLookups,
+  saveCachedLookups,
+  saveOfflineDraft,
+  type OfflineDraftRecord,
+} from "@/lib/offline/db";
 import { createClient } from "@/lib/supabase/client";
 import type {
   AidType,
@@ -79,6 +88,7 @@ interface ApplicationFormProps {
   enteredByAdmin?: boolean;
   canViewIdCard?: boolean;
   backHref?: string;
+  localDraftId?: string | null;
 }
 
 function normalizeIndianMobile(raw: unknown): string {
@@ -158,21 +168,23 @@ function FieldLabel({
 export function ApplicationForm({
   userId,
   currentRole,
-  userDistrict = null,
+  userDistrict: initialUserDistrict = null,
   initialData = null,
   initialSignedPhotoUrl = null,
   readOnly = false,
   isSuperAdmin = false,
-  teamLeaders = [],
+  teamLeaders: initialTeamLeaders = [],
   initialDivisions = [],
   initialUnits = [],
   initialAidTypes = [],
   enteredByAdmin = false,
   canViewIdCard = false,
   backHref = "/applications",
+  localDraftId = null,
 }: ApplicationFormProps) {
   const router = useRouter();
   const { locale, t } = useI18n();
+  const { isOnline } = useOfflineSync();
   const mapDbError = (message?: string | null) =>
     mapApplicationDbError(message, t);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -182,8 +194,18 @@ export function ApplicationForm({
     currentRole === "super_admin" || currentRole === "team_leader";
   const isNewCreation = !initialData;
 
+  const [activeLocalDraftId, setActiveLocalDraftId] = useState<string | null>(
+    localDraftId
+  );
+  const [savedOfflineNotice, setSavedOfflineNotice] = useState(false);
+
   const [beneficiaryId, setBeneficiaryId] = useState<string | null>(
     initialData?.id ? String(initialData.id) : null
+  );
+  const [teamLeaders, setTeamLeaders] =
+    useState<TeamLeaderOption[]>(initialTeamLeaders);
+  const [userDistrict, setUserDistrict] = useState<District | null>(
+    initialUserDistrict
   );
   const [teamLeaderId, setTeamLeaderId] = useState(
     String(initialData?.team_leader_id ?? "")
@@ -266,6 +288,113 @@ export function ApplicationForm({
       }
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function syncLookupsCache() {
+      const hasServerLookups =
+        divisions.length > 0 ||
+        units.length > 0 ||
+        aidTypes.length > 0 ||
+        teamLeaders.length > 0;
+
+      if (isOnline && hasServerLookups) {
+        await saveCachedLookups({
+          userId: String(userId),
+          divisions,
+          units,
+          aidTypes,
+          teamLeaders,
+          userDistrict,
+          cachedAt: new Date().toISOString(),
+        }).catch(() => undefined);
+        return;
+      }
+
+      if (!hasServerLookups || !isOnline) {
+        const cached = await loadCachedLookups(String(userId)).catch(
+          () => null
+        );
+        if (!active || !cached) return;
+
+        if (divisions.length === 0 && cached.divisions.length > 0) {
+          setDivisions(cached.divisions);
+        }
+        if (units.length === 0 && cached.units.length > 0) {
+          setUnits(cached.units);
+        }
+        if (aidTypes.length === 0 && cached.aidTypes.length > 0) {
+          setAidTypes(cached.aidTypes);
+        }
+        if (teamLeaders.length === 0 && cached.teamLeaders.length > 0) {
+          setTeamLeaders(cached.teamLeaders);
+        }
+        if (!userDistrict && cached.userDistrict) {
+          setUserDistrict(cached.userDistrict);
+        }
+      }
+    }
+
+    void syncLookupsCache();
+    return () => {
+      active = false;
+    };
+  }, [userId, isOnline, divisions, units, aidTypes, teamLeaders, userDistrict]);
+
+  useEffect(() => {
+    if (!localDraftId || initialData) return;
+    let active = true;
+
+    async function hydrateLocalDraft() {
+      const draft = await getOfflineDraft(localDraftId!).catch(() => null);
+      if (!active || !draft) return;
+
+      setActiveLocalDraftId(draft.localId);
+      if (draft.uploadedBeneficiaryId) {
+        setBeneficiaryId(draft.uploadedBeneficiaryId);
+      }
+      if (draft.teamLeaderId) {
+        setTeamLeaderId(String(draft.teamLeaderId));
+      }
+      if (draft.entryReason) {
+        setEntryReason(String(draft.entryReason));
+      }
+      setEntryReasonSaved(Boolean(draft.entryReasonSaved));
+      setDivisionId(
+        draft.payload.division_id != null
+          ? String(draft.payload.division_id)
+          : ""
+      );
+      setUnitId(
+        draft.payload.unit_id != null ? String(draft.payload.unit_id) : ""
+      );
+      setFullName(draft.payload.full_name ?? "");
+      setGuardianName(draft.payload.guardian_name ?? "");
+      setGender(draft.payload.gender ?? "");
+      setDateOfBirth(draft.payload.date_of_birth ?? "");
+      setPhone(draft.payload.phone ?? "");
+      setAddress(draft.payload.address ?? "");
+      setPlace(draft.payload.place ?? "");
+      setAidType(draft.payload.aid_type ?? "");
+      setNotes(draft.payload.notes ?? "");
+
+      if (draft.photoBlob) {
+        if (localObjectUrlRef.current) {
+          URL.revokeObjectURL(localObjectUrlRef.current);
+        }
+        const previewUrl = URL.createObjectURL(draft.photoBlob);
+        localObjectUrlRef.current = previewUrl;
+        setCompressedBlob(draft.photoBlob);
+        setPhotoPreviewUrl(previewUrl);
+      }
+    }
+
+    void hydrateLocalDraft();
+    return () => {
+      active = false;
+    };
+  }, [localDraftId, initialData]);
 
   const selectedLeader = useMemo(
     () =>
@@ -551,6 +680,61 @@ export function ApplicationForm({
     };
   }
 
+  async function persistDraftOffline(data: {
+    cleanTeamLeaderId: string;
+    cleanEntryReason: string;
+    payload: NonNullable<ReturnType<typeof validateForm>["payload"]>;
+  }): Promise<boolean> {
+    try {
+      const nextLocalId =
+        activeLocalDraftId ??
+        (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `draft-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+
+      const existing = activeLocalDraftId
+        ? await getOfflineDraft(activeLocalDraftId).catch(() => null)
+        : null;
+      const nowIso = new Date().toISOString();
+      const divName =
+        data.payload.division_id != null
+          ? divisions.find((d) => Number(d.id) === data.payload.division_id)
+              ?.name ?? null
+          : null;
+      const uName =
+        data.payload.unit_id != null
+          ? units.find((u) => Number(u.id) === data.payload.unit_id)?.name ??
+            null
+          : null;
+
+      const record: OfflineDraftRecord = {
+        localId: nextLocalId,
+        userId: String(userId),
+        isSuperAdmin,
+        entryReason: isSuperAdmin ? data.cleanEntryReason || null : null,
+        entryReasonSaved: existing?.entryReasonSaved ?? false,
+        teamLeaderId: isSuperAdmin ? data.cleanTeamLeaderId || null : null,
+        payload: data.payload,
+        divisionName: divName,
+        unitName: uName,
+        photoBlob: compressedBlob ?? existing?.photoBlob ?? null,
+        uploadedBeneficiaryId: existing?.uploadedBeneficiaryId ?? null,
+        syncStatus: "pending",
+        lastError: null,
+        createdAt: existing?.createdAt ?? nowIso,
+        updatedAt: nowIso,
+      };
+
+      await saveOfflineDraft(record);
+      setActiveLocalDraftId(nextLocalId);
+      setSavedOfflineNotice(true);
+      setSuccessMessage(t.offline.savedOfflineDraftSuccess);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function handleSave(
     mode: SaveActionMode,
     confirmDuplicate = false,
@@ -560,10 +744,36 @@ export function ApplicationForm({
 
     setError(null);
     setSuccessMessage(null);
+    setSavedOfflineNotice(false);
     setApprovalFailedInfo(null);
 
     const validation = validateForm(mode);
     if (!validation.ok || !validation.payload) return;
+
+    const browserOnline =
+      typeof navigator !== "undefined" ? navigator.onLine : isOnline;
+
+    if (mode !== "draft" && (!isOnline || !browserOnline)) {
+      setError(t.offline.submitDisabledOffline);
+      return;
+    }
+
+    if (mode === "draft" && !beneficiaryId && (!isOnline || !browserOnline)) {
+      setSavingAction("draft");
+      try {
+        const saved = await persistDraftOffline({
+          cleanTeamLeaderId: validation.cleanTeamLeaderId,
+          cleanEntryReason: validation.cleanEntryReason,
+          payload: validation.payload,
+        });
+        if (!saved) {
+          setError(t.app.unexpectedError);
+        }
+      } finally {
+        setSavingAction(null);
+      }
+      return;
+    }
 
     const approvalRemarkText = String(
       approvalRemarkOverride ?? pendingApprovalRemark ?? ""
@@ -577,19 +787,38 @@ export function ApplicationForm({
 
     try {
       if (!confirmDuplicate) {
-        const matches = await findDuplicateBeneficiaries(supabase, {
-          fullName: validation.payload.full_name,
-          dateOfBirth: validation.payload.date_of_birth,
-          phone: validation.payload.phone,
-          place: validation.payload.place,
-          excludeId: beneficiaryId,
-        });
-        if (matches.length > 0) {
-          setDuplicateMatches(matches);
-          setPendingDuplicateAction(mode);
-          setPendingApprovalRemark(approvalRemarkText);
-          setSavingAction(null);
-          return;
+        try {
+          const matches = await findDuplicateBeneficiaries(supabase, {
+            fullName: validation.payload.full_name,
+            dateOfBirth: validation.payload.date_of_birth,
+            phone: validation.payload.phone,
+            place: validation.payload.place,
+            excludeId: beneficiaryId,
+          });
+          if (matches.length > 0) {
+            setDuplicateMatches(matches);
+            setPendingDuplicateAction(mode);
+            setPendingApprovalRemark(approvalRemarkText);
+            setSavingAction(null);
+            return;
+          }
+        } catch {
+          if (
+            mode === "draft" &&
+            !beneficiaryId &&
+            typeof navigator !== "undefined" &&
+            !navigator.onLine
+          ) {
+            const saved = await persistDraftOffline({
+              cleanTeamLeaderId: validation.cleanTeamLeaderId,
+              cleanEntryReason: validation.cleanEntryReason,
+              payload: validation.payload,
+            });
+            if (saved) {
+              setSavingAction(null);
+              return;
+            }
+          }
         }
       }
 
@@ -615,6 +844,23 @@ export function ApplicationForm({
           .single();
 
         if (insertError || !inserted?.id) {
+          const msg = insertError?.message ?? "";
+          const offlineFallback =
+            mode === "draft" &&
+            ((typeof navigator !== "undefined" && !navigator.onLine) ||
+              /failed to fetch|networkerror|load failed/i.test(msg));
+          if (offlineFallback) {
+            const saved = await persistDraftOffline({
+              cleanTeamLeaderId: validation.cleanTeamLeaderId,
+              cleanEntryReason: validation.cleanEntryReason,
+              payload: validation.payload,
+            });
+            if (saved) {
+              setSavingAction(null);
+              return;
+            }
+          }
+
           setError(mapDbError(insertError?.message));
           setSavingAction(null);
           return;
@@ -712,6 +958,11 @@ export function ApplicationForm({
         }
       }
 
+      if (activeLocalDraftId) {
+        await deleteOfflineDraft(activeLocalDraftId).catch(() => undefined);
+        setActiveLocalDraftId(null);
+      }
+
       if (mode === "submit_and_approve") {
         const approveRes = await approveBeneficiaryAction(currentId);
         if (!approveRes.ok) {
@@ -771,7 +1022,14 @@ export function ApplicationForm({
   function handleOpenSubmitApprove() {
     setError(null);
     setSuccessMessage(null);
+    setSavedOfflineNotice(false);
     setApprovalFailedInfo(null);
+    const browserOnline =
+      typeof navigator !== "undefined" ? navigator.onLine : isOnline;
+    if (!isOnline || !browserOnline) {
+      setError(t.offline.submitDisabledOffline);
+      return;
+    }
     const validation = validateForm("submit_and_approve");
     if (!validation.ok) return;
     setApprovalRemarkInput("");
@@ -942,9 +1200,19 @@ export function ApplicationForm({
         )}
 
       {successMessage && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-          <span>{successMessage}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+            <span>{successMessage}</span>
+          </div>
+          {savedOfflineNotice && (
+            <Link
+              href={backHref}
+              className="inline-flex min-h-9 items-center rounded-xl border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+            >
+              {t.nav.applications}
+            </Link>
+          )}
         </div>
       )}
 
@@ -1586,6 +1854,27 @@ export function ApplicationForm({
             </div>
           )}
 
+          {!effectiveReadOnly && savedOfflineNotice && successMessage && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>{successMessage}</span>
+              </div>
+              <Link
+                href={backHref}
+                className="inline-flex min-h-9 items-center rounded-xl border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+              >
+                {t.nav.applications}
+              </Link>
+            </div>
+          )}
+
+          {!effectiveReadOnly && !isOnline && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
+              {t.offline.submitDisabledOffline}
+            </div>
+          )}
+
           {!effectiveReadOnly && (
             <div className="flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
               {backHref !== "/applications" && (
@@ -1615,7 +1904,10 @@ export function ApplicationForm({
                 type="button"
                 onClick={() => handleSave("submitted")}
                 disabled={
-                  savingAction !== null || compressingPhoto || noLeadersForAdmin
+                  savingAction !== null ||
+                  compressingPhoto ||
+                  noLeadersForAdmin ||
+                  !isOnline
                 }
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 text-base font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
               >
@@ -1632,7 +1924,8 @@ export function ApplicationForm({
                   disabled={
                     savingAction !== null ||
                     compressingPhoto ||
-                    noLeadersForAdmin
+                    noLeadersForAdmin ||
+                    !isOnline
                   }
                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-6 text-base font-semibold text-white transition hover:bg-emerald-900 disabled:opacity-60"
                 >
