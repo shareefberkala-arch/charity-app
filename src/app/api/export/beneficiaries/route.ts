@@ -4,6 +4,7 @@ import {
   applyBeneficiaryFilters,
   parseBeneficiaryFilters,
 } from "@/lib/applications/filters";
+import { isMfaMandatoryForRole } from "@/lib/config/security";
 import { createClient } from "@/lib/supabase/server";
 import type { Beneficiary, District, UserRole } from "@/types/database";
 
@@ -41,13 +42,13 @@ export async function GET(request: NextRequest) {
   const [{ data: profile }, { data: aalData }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, role")
+      .select("id, role, is_active")
       .eq("id", user.id)
       .maybeSingle(),
     supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
   ]);
 
-  if (!profile) {
+  if (!profile || profile.is_active === false) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  if (role === "super_admin" && aalData?.currentLevel !== "aal2") {
+  if (isMfaMandatoryForRole(role) && aalData?.currentLevel !== "aal2") {
     return NextResponse.json(
       { error: "Two-step verification required" },
       { status: 403 }

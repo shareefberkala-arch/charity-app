@@ -15,10 +15,12 @@ import { createClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 
 interface SecurityMfaManagerProps {
-  isSuperAdmin: boolean;
+  isMandatoryMfa: boolean;
 }
 
-export function SecurityMfaManager({ isSuperAdmin }: SecurityMfaManagerProps) {
+export function SecurityMfaManager({
+  isMandatoryMfa,
+}: SecurityMfaManagerProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [verifiedFactorId, setVerifiedFactorId] = useState<string | null>(null);
@@ -125,7 +127,7 @@ export function SecurityMfaManager({ isSuperAdmin }: SecurityMfaManagerProps) {
   }
 
   async function handleDisableMfa() {
-    if (!verifiedFactorId || isSuperAdmin) return;
+    if (!verifiedFactorId || isMandatoryMfa) return;
 
     setError(null);
     setMessage(null);
@@ -164,7 +166,7 @@ export function SecurityMfaManager({ isSuperAdmin }: SecurityMfaManagerProps) {
     }
   }
 
-  const showMandatoryBanner = isSuperAdmin && !loading && !verifiedFactorId;
+  const showMandatoryBanner = isMandatoryMfa && !loading && !verifiedFactorId;
 
   return (
     <div className="space-y-6">
@@ -226,7 +228,7 @@ export function SecurityMfaManager({ isSuperAdmin }: SecurityMfaManagerProps) {
                 <p className="text-base font-semibold text-slate-900">
                   {t.mfa.statusEnabled}
                 </p>
-                {isSuperAdmin && (
+                {isMandatoryMfa && (
                   <p className="text-xs text-slate-500">
                     {t.mfa.mandatoryAdminNote}
                   </p>
@@ -234,7 +236,7 @@ export function SecurityMfaManager({ isSuperAdmin }: SecurityMfaManagerProps) {
               </div>
             </div>
 
-            {!isSuperAdmin && (
+            {!isMandatoryMfa && (
               <button
                 type="button"
                 onClick={handleDisableMfa}

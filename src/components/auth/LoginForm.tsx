@@ -2,10 +2,33 @@
 
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { markSessionActivity } from "@/components/auth/SessionTimeoutGuard";
+import { isMfaMandatoryForRole } from "@/lib/config/security";
 import { t } from "@/lib/i18n";
+import { createClient } from "@/lib/supabase/client";
 
-export function LoginForm() {
+interface LoginFormProps {
+  notice?: "disabled" | "timeout" | null;
+}
+
+function mapLoginError(error: {
+  status?: number;
+  message?: string;
+} | null): string {
+  const msg = String(error?.message ?? "").toLowerCase();
+  if (
+    error?.status === 429 ||
+    msg.includes("rate limit") ||
+    msg.includes("too many requests") ||
+    msg.includes("over_request_rate_limit")
+  ) {
+    return t.auth.rateLimited;
+  }
+  // Never reveal whether an email address exists or is unconfirmed.
+  return t.auth.invalidCredentials;
+}
+
+export function LoginForm({ notice = null }: LoginFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -25,30 +48,49 @@ export function LoginForm() {
         });
 
       if (signInError || !data.user) {
-        setError(signInError?.message || t.auth.invalidCredentials);
+        setError(mapLoginError(signInError));
         setLoading(false);
         return;
       }
 
-      const { data: aalData } =
-        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const [{ data: profile }, { data: aalData }] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("role, is_active")
+          .eq("id", data.user.id)
+          .maybeSingle(),
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      ]);
+
+      if (profile?.is_active === false) {
+        await supabase.auth.signOut();
+        setError(t.auth.accountDeactivated);
+        setLoading(false);
+        return;
+      }
+
+      markSessionActivity();
 
       if (aalData?.nextLevel === "aal2" && aalData?.currentLevel !== "aal2") {
         window.location.assign("/mfa/verify");
         return;
       }
 
-      if (aalData?.currentLevel !== "aal2") {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("role")
-          .eq("id", data.user.id)
-          .maybeSingle();
+      const appMeta = (data.user.app_metadata ?? {}) as Record<
+        string,
+        unknown
+      >;
+      if (appMeta.must_change_password === true) {
+        window.location.assign("/change-password");
+        return;
+      }
 
-        if (profile?.role === "super_admin") {
-          window.location.assign("/security");
-          return;
-        }
+      if (
+        aalData?.currentLevel !== "aal2" &&
+        isMfaMandatoryForRole(profile?.role)
+      ) {
+        window.location.assign("/security");
+        return;
       }
 
       window.location.assign("/dashboard");
@@ -67,6 +109,24 @@ export function LoginForm() {
         <h1 className="text-xl font-bold text-slate-900">{t.app.name}</h1>
         <p className="mt-1 text-sm text-slate-600">{t.auth.loginTitle}</p>
       </div>
+
+      {notice === "disabled" && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {t.auth.accountDeactivated}
+        </div>
+      )}
+
+      {notice === "timeout" && (
+        <div
+          role="status"
+          className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          {t.auth.sessionTimedOut}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

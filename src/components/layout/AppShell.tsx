@@ -7,22 +7,28 @@ import {
   CreditCard,
   FilePlus2,
   FileText,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   MapPin,
+  ScrollText,
   Shield,
   ShieldCheck,
   Users,
 } from "lucide-react";
+import {
+  clearSessionActivity,
+  SessionTimeoutGuard,
+} from "@/components/auth/SessionTimeoutGuard";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { createClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { getNavItemsForRole, type NavIconName } from "@/lib/navigation";
+import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem, Profile } from "@/types/database";
 
 interface AppShellProps {
   profile: Profile;
-  requiresMfaSetup: boolean;
+  requiresGate: boolean;
   initialNotifications: NotificationItem[];
   children: React.ReactNode;
 }
@@ -47,21 +53,21 @@ function NavIcon({
       return <FilePlus2 className={className} />;
     case "idCards":
       return <CreditCard className={className} />;
+    case "auditLogs":
+      return <ScrollText className={className} />;
   }
 }
 
 export function AppShell({
   profile,
-  requiresMfaSetup,
+  requiresGate,
   initialNotifications,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
   const [signingOut, setSigningOut] = useState(false);
 
-  const navItems = requiresMfaSetup
-    ? []
-    : getNavItemsForRole(profile.role);
+  const navItems = requiresGate ? [] : getNavItemsForRole(profile.role);
 
   const isRouteActive = (href: string) => {
     if (href === "/applications") {
@@ -72,6 +78,7 @@ export function AppShell({
 
   async function handleSignOut() {
     setSigningOut(true);
+    clearSessionActivity();
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.assign("/login");
@@ -79,6 +86,8 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-slate-50 md:flex print:block print:bg-white">
+      <SessionTimeoutGuard />
+
       {/* Desktop Sidebar */}
       <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-r md:border-slate-200 md:bg-white print:hidden">
         <div className="flex h-16 items-center gap-2.5 border-b border-slate-200 px-5">
@@ -128,6 +137,18 @@ export function AppShell({
           </div>
 
           <Link
+            href="/change-password"
+            className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition ${
+              pathname === "/change-password"
+                ? "bg-emerald-50 text-emerald-700"
+                : "text-slate-700 hover:bg-slate-100"
+            }`}
+          >
+            <KeyRound className="h-5 w-5 shrink-0" />
+            <span>{t.nav.changePassword}</span>
+          </Link>
+
+          <Link
             href="/security"
             className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition ${
               pathname === "/security"
@@ -168,7 +189,7 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2">
-            {!requiresMfaSetup && (
+            {!requiresGate && (
               <NotificationBell
                 userId={String(profile.id)}
                 initialNotifications={initialNotifications}
@@ -193,13 +214,24 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
-            {!requiresMfaSetup && (
+          <div className="flex items-center gap-0.5">
+            {!requiresGate && (
               <NotificationBell
                 userId={String(profile.id)}
                 initialNotifications={initialNotifications}
               />
             )}
+            <Link
+              href="/change-password"
+              aria-label={t.nav.changePassword}
+              className={`flex h-11 w-11 items-center justify-center rounded-xl transition ${
+                pathname === "/change-password"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <KeyRound className="h-5 w-5" />
+            </Link>
             <Link
               href="/security"
               aria-label={t.nav.security}
@@ -234,19 +266,14 @@ export function AppShell({
           aria-label="Mobile Navigation"
           className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden print:hidden"
         >
-          <div
-            className="grid"
-            style={{
-              gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))`,
-            }}
-          >
+          <div className="flex overflow-x-auto">
             {navItems.map((item) => {
               const active = isRouteActive(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium transition ${
+                  className={`flex min-h-14 min-w-[72px] flex-1 flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-[11px] font-medium transition ${
                     active ? "text-emerald-700" : "text-slate-600"
                   }`}
                 >

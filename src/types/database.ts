@@ -93,3 +93,25 @@ export interface AidRecordItem {
   given_by_name: string | null;
   created_at?: string;
 }
+
+export interface AuditLogRow {
+  id: string;
+  at: string;
+  actor: string | null;
+  action: string;
+  table_name: string;
+  record_id: string | null;
+  old_data: Record<string, unknown> | null;
+  new_data: Record<string, unknown> | null;
+}
+
+export type DuplicateMatchReason = "phone" | "name_dob" | "name_place";
+
+export interface DuplicateMatchItem {
+  id: string;
+  full_name: string;
+  place: string;
+  status: BeneficiaryStatus;
+  id_number: string | null;
+  reasons: DuplicateMatchReason[];
+}

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { approveBeneficiaryAction } from "@/app/(app)/applications/[id]/actions";
 import { StatusBadge } from "@/components/applications/StatusBadge";
+import { findDuplicateBeneficiaries } from "@/lib/applications/duplicates";
 import { t } from "@/lib/i18n";
 import { compressImageToJpeg } from "@/lib/image/compressImage";
 import { createClient } from "@/lib/supabase/client";
@@ -25,15 +26,9 @@ import type {
   Beneficiary,
   BeneficiaryClientStatus,
   BeneficiaryStatus,
+  DuplicateMatchItem,
   TeamLeaderOption,
 } from "@/types/database";
-
-interface DuplicateMatch {
-  id: string;
-  full_name: string;
-  status: BeneficiaryStatus;
-  phone: string;
-}
 
 type SaveActionMode = "draft" | "submitted" | "submit_and_approve";
 
@@ -130,12 +125,11 @@ export function ApplicationForm({
   const [savingAction, setSavingAction] = useState<SaveActionMode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[]>(
-    []
-  );
-  const [pendingDuplicateAction, setPendingDuplicateAction] = useState<
-    "submitted" | "submit_and_approve" | null
-  >(null);
+  const [duplicateMatches, setDuplicateMatches] = useState<
+    DuplicateMatchItem[]
+  >([]);
+  const [pendingDuplicateAction, setPendingDuplicateAction] =
+    useState<SaveActionMode | null>(null);
   const [approvedInfo, setApprovedInfo] = useState<{
     id: string;
     idNumber: string;
@@ -297,24 +291,18 @@ export function ApplicationForm({
     setSavingAction(mode);
 
     try {
-      // Duplicate phone warning check before submitting.
-      if (targetStatus === "submitted" && !confirmDuplicate) {
-        let dupQuery = supabase
-          .from("beneficiaries")
-          .select("id, full_name, status, phone")
-          .eq("phone", validation.cleanPhone)
-          .limit(5);
-
-        if (beneficiaryId) {
-          dupQuery = dupQuery.neq("id", beneficiaryId);
-        }
-
-        const { data: matches } = await dupQuery;
-        if (matches && matches.length > 0) {
-          setDuplicateMatches(matches as DuplicateMatch[]);
-          setPendingDuplicateAction(
-            mode === "submit_and_approve" ? "submit_and_approve" : "submitted"
-          );
+      // Check for potential duplicates (phone, name + DOB, name + place) before saving or submitting.
+      if (!confirmDuplicate) {
+        const matches = await findDuplicateBeneficiaries(supabase, {
+          fullName: validation.payload.full_name,
+          dateOfBirth: validation.payload.date_of_birth,
+          phone: validation.payload.phone,
+          place: validation.payload.place,
+          excludeId: beneficiaryId,
+        });
+        if (matches.length > 0) {
+          setDuplicateMatches(matches);
+          setPendingDuplicateAction(mode);
           setSavingAction(null);
           return;
         }
@@ -734,7 +722,13 @@ export function ApplicationForm({
                 required
                 disabled={effectiveReadOnly}
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  if (duplicateMatches.length > 0) {
+                    setDuplicateMatches([]);
+                    setPendingDuplicateAction(null);
+                  }
+                }}
                 placeholder={t.applications.fullNamePlaceholder}
                 className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
               />
@@ -795,7 +789,13 @@ export function ApplicationForm({
                 max={todayIso}
                 disabled={effectiveReadOnly}
                 value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
+                onChange={(e) => {
+                  setDateOfBirth(e.target.value);
+                  if (duplicateMatches.length > 0) {
+                    setDuplicateMatches([]);
+                    setPendingDuplicateAction(null);
+                  }
+                }}
                 className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
               />
             </div>
@@ -839,7 +839,13 @@ export function ApplicationForm({
                 required
                 disabled={effectiveReadOnly}
                 value={place}
-                onChange={(e) => setPlace(e.target.value)}
+                onChange={(e) => {
+                  setPlace(e.target.value);
+                  if (duplicateMatches.length > 0) {
+                    setDuplicateMatches([]);
+                    setPendingDuplicateAction(null);
+                  }
+                }}
                 placeholder={t.applications.placePlaceholder}
                 className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
               />
@@ -944,12 +950,27 @@ export function ApplicationForm({
                     {t.applications.duplicateTitle}
                   </p>
                   <p className="mt-1">{t.applications.duplicateBody}</p>
-                  <ul className="mt-2 list-disc space-y-1 pl-5">
+                  <ul className="mt-2 space-y-1.5">
                     {duplicateMatches.map((m) => (
-                      <li key={m.id}>
-                        <span className="font-medium">{m.full_name}</span> (
-                        {m.phone} — {t.applications.statuses[m.status] ?? m.status}
-                        )
+                      <li
+                        key={m.id}
+                        className="rounded-xl border border-amber-200 bg-white/80 px-3 py-2 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-900">
+                            {m.full_name}
+                          </span>
+                          <StatusBadge status={m.status} />
+                        </div>
+                        <p className="mt-0.5 text-slate-600">
+                          {m.place || "—"}
+                          {m.id_number ? ` · ${m.id_number}` : ""}
+                        </p>
+                        <p className="mt-0.5 font-medium text-amber-800">
+                          {m.reasons
+                            .map((r) => t.applications.duplicateReasons[r])
+                            .join(", ")}
+                        </p>
                       </li>
                     ))}
                   </ul>
@@ -969,9 +990,13 @@ export function ApplicationForm({
                     ? t.applications.submittingAndApproving
                     : savingAction === "submitted"
                       ? t.applications.submitting
-                      : pendingDuplicateAction === "submit_and_approve"
-                        ? t.applications.duplicateConfirmApproveButton
-                        : t.applications.duplicateConfirmButton}
+                      : savingAction === "draft"
+                        ? t.applications.savingDraft
+                        : pendingDuplicateAction === "submit_and_approve"
+                          ? t.applications.duplicateConfirmApproveButton
+                          : pendingDuplicateAction === "draft"
+                            ? t.applications.duplicateConfirmDraftButton
+                            : t.applications.duplicateConfirmButton}
                 </button>
                 <button
                   type="button"

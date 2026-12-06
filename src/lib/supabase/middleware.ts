@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isMfaMandatoryForRole } from "@/lib/config/security";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -8,14 +9,16 @@ export async function updateSession(request: NextRequest) {
   if (pathname === "/verify" || pathname.startsWith("/verify/")) {
     return supabaseResponse;
   }
+
   const isLoginRoute = pathname === "/login";
   const isMfaVerifyRoute = pathname === "/mfa/verify";
   const isSecurityRoute = pathname === "/security";
+  const isChangePasswordRoute = pathname === "/change-password";
 
-  const redirectWithCookies = (target: string) => {
+  const redirectWithCookies = (target: string, search = "") => {
     const url = request.nextUrl.clone();
     url.pathname = target;
-    url.search = "";
+    url.search = search;
     const res = NextResponse.redirect(url);
     supabaseResponse.cookies.getAll().forEach((cookie) => {
       res.cookies.set(cookie.name, cookie.value, cookie);
@@ -62,11 +65,18 @@ export async function updateSession(request: NextRequest) {
 
   let userId: string | null = null;
   let claimAal: string | null = null;
+  let mustChangePassword = false;
+
   try {
     const { data, error } = await supabase.auth.getClaims();
     if (!error && data?.claims?.sub) {
       userId = String(data.claims.sub);
       claimAal = data.claims.aal ? String(data.claims.aal) : null;
+      const appMeta = (data.claims.app_metadata ?? {}) as Record<
+        string,
+        unknown
+      >;
+      mustChangePassword = appMeta.must_change_password === true;
     }
   } catch {
     userId = null;
@@ -79,12 +89,29 @@ export async function updateSession(request: NextRequest) {
     return redirectWithCookies("/login");
   }
 
+  // Always check active status and role from profiles so deactivated users are blocked immediately.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role, is_active")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (profile?.is_active === false) {
+    await supabase.auth.signOut();
+    if (isLoginRoute) {
+      return supabaseResponse;
+    }
+    return redirectWithCookies("/login", "?disabled=1");
+  }
+
+  let currentLevel = claimAal;
   if (claimAal !== "aal2") {
     const { data: aalData } =
       await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
 
+    currentLevel = aalData?.currentLevel ?? claimAal;
     const needsMfaChallenge =
-      aalData?.nextLevel === "aal2" && aalData?.currentLevel !== "aal2";
+      aalData?.nextLevel === "aal2" && currentLevel !== "aal2";
 
     if (needsMfaChallenge) {
       if (isMfaVerifyRoute) {
@@ -92,22 +119,20 @@ export async function updateSession(request: NextRequest) {
       }
       return redirectWithCookies("/mfa/verify");
     }
+  }
 
-    // Enforce mandatory TOTP enrollment for super_admin on first login.
-    if (aalData?.currentLevel !== "aal2") {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", userId)
-        .maybeSingle();
-
-      if (profile?.role === "super_admin") {
-        if (isSecurityRoute) {
-          return supabaseResponse;
-        }
-        return redirectWithCookies("/security");
-      }
+  if (mustChangePassword) {
+    if (isChangePasswordRoute) {
+      return supabaseResponse;
     }
+    return redirectWithCookies("/change-password");
+  }
+
+  if (currentLevel !== "aal2" && isMfaMandatoryForRole(profile?.role)) {
+    if (isSecurityRoute) {
+      return supabaseResponse;
+    }
+    return redirectWithCookies("/security");
   }
 
   if (isLoginRoute || isMfaVerifyRoute || pathname === "/") {

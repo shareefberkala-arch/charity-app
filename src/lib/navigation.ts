@@ -7,7 +7,8 @@ export type NavIconName =
   | "users"
   | "applications"
   | "newApplication"
-  | "idCards";
+  | "idCards"
+  | "auditLogs";
 
 export interface NavItem {
   href: string;
@@ -36,6 +37,11 @@ export function getNavItemsForRole(role: UserRole): NavItem[] {
           href: "/id-cards",
           label: t.nav.approvedIdCards,
           icon: "idCards",
+        },
+        {
+          href: "/audit-logs",
+          label: t.nav.auditLogs,
+          icon: "auditLogs",
         },
       ];
     case "team_leader":

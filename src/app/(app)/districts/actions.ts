@@ -21,11 +21,11 @@ async function assertSuperAdmin() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (profile?.role !== "super_admin") {
+  if (profile?.is_active === false || profile?.role !== "super_admin") {
     return { supabase, error: t.app.unexpectedError };
   }
 

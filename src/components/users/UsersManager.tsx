@@ -1,8 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Mail, Phone, UserPlus, Users } from "lucide-react";
-import { createTeamUserAction } from "@/app/(app)/users/actions";
+import { Mail, Phone, UserCheck, UserPlus, Users, UserX } from "lucide-react";
+import {
+  createTeamUserAction,
+  toggleUserActiveAction,
+} from "@/app/(app)/users/actions";
 import { t } from "@/lib/i18n";
 import type { District, Profile } from "@/types/database";
 
@@ -32,6 +35,7 @@ export function UsersManager({
   const [teamCode, setTeamCode] = useState("");
   const [leaderId, setLeaderId] = useState("");
   const [saving, setSaving] = useState(false);
+  const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -97,6 +101,25 @@ export function UsersManager({
 
     setSuccess(t.users.createdSuccess);
     closeForm();
+  }
+
+  async function handleToggleActive(member: Profile) {
+    const nextActive = member.is_active === false;
+    setError(null);
+    setSuccess(null);
+    setTogglingUserId(member.id);
+
+    const result = await toggleUserActiveAction(member.id, nextActive);
+    setTogglingUserId(null);
+
+    if (!result.ok) {
+      setError(result.error || t.app.unexpectedError);
+      return;
+    }
+
+    setSuccess(
+      nextActive ? t.users.reactivatedSuccess : t.users.deactivatedSuccess
+    );
   }
 
   return (
@@ -226,7 +249,7 @@ export function UsersManager({
                 id="user-password"
                 type="password"
                 required
-                minLength={8}
+                minLength={10}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={t.users.passwordPlaceholder}
@@ -358,70 +381,129 @@ export function UsersManager({
         </form>
       )}
 
+      {error && !formRole && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
       {users.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
           {t.users.emptyState}
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {users.map((member) => (
-            <div
-              key={member.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-base font-semibold text-slate-900">
-                    {member.full_name}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {member.district
-                      ? `${member.district.name} (${member.district.code})`
-                      : t.dashboard.notAssigned}
-                    {member.team_code ? ` · ${member.team_code}` : ""}
-                  </p>
+          {users.map((member) => {
+            const isActive = member.is_active !== false;
+            const canToggle =
+              member.id !== currentProfile.id &&
+              member.role !== "super_admin" &&
+              (isSuperAdmin ||
+                (member.role === "team_member" &&
+                  String(member.leader_id ?? "") ===
+                    String(currentProfile.id)));
+
+            return (
+              <div
+                key={member.id}
+                className={`rounded-2xl border bg-white p-4 shadow-sm ${
+                  isActive ? "border-slate-200" : "border-red-200 bg-red-50/20"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-base font-semibold text-slate-900">
+                      {member.full_name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {member.district
+                        ? `${member.district.name} (${member.district.code})`
+                        : t.dashboard.notAssigned}
+                      {member.team_code ? ` · ${member.team_code}` : ""}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        isActive
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-red-50 text-red-700"
+                      }`}
+                    >
+                      {isActive ? t.users.statusActive : t.users.statusInactive}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        member.role === "super_admin"
+                          ? "bg-purple-50 text-purple-700"
+                          : member.role === "team_leader"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {t.roles[member.role]}
+                    </span>
+                  </div>
                 </div>
 
-                <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                    member.role === "super_admin"
-                      ? "bg-purple-50 text-purple-700"
-                      : member.role === "team_leader"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-700"
-                  }`}
-                >
-                  {t.roles[member.role]}
-                </span>
-              </div>
+                <div className="mt-3 space-y-1 text-xs text-slate-600">
+                  {member.phone && (
+                    <p className="flex items-center gap-1.5">
+                      <Phone className="h-3.5 w-3.5 text-slate-400" />
+                      <span>{member.phone}</span>
+                    </p>
+                  )}
+                  {member.email && (
+                    <p className="flex items-center gap-1.5 truncate">
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <span className="truncate">{member.email}</span>
+                    </p>
+                  )}
+                  {member.leader && (
+                    <p className="flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-slate-400" />
+                      <span>
+                        {t.users.leaderLabel}: {member.leader.full_name}
+                        {member.leader.team_code
+                          ? ` (${member.leader.team_code})`
+                          : ""}
+                      </span>
+                    </p>
+                  )}
+                </div>
 
-              <div className="mt-3 space-y-1 text-xs text-slate-600">
-                {member.phone && (
-                  <p className="flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5 text-slate-400" />
-                    <span>{member.phone}</span>
-                  </p>
-                )}
-                {member.email && (
-                  <p className="flex items-center gap-1.5 truncate">
-                    <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    <span className="truncate">{member.email}</span>
-                  </p>
-                )}
-                {member.leader && (
-                  <p className="flex items-center gap-1.5">
-                    <Users className="h-3.5 w-3.5 text-slate-400" />
-                    <span>
-                      {t.users.leaderLabel}: {member.leader.full_name}
-                      {member.leader.team_code
-                        ? ` (${member.leader.team_code})`
-                        : ""}
-                    </span>
-                  </p>
+                {canToggle && (
+                  <div className="mt-3 border-t border-slate-100 pt-3">
+                    <button
+                      type="button"
+                      disabled={togglingUserId === member.id}
+                      onClick={() => handleToggleActive(member)}
+                      className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition disabled:opacity-60 ${
+                        isActive
+                          ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                      }`}
+                    >
+                      {isActive ? (
+                        <UserX className="h-3.5 w-3.5" />
+                      ) : (
+                        <UserCheck className="h-3.5 w-3.5" />
+                      )}
+                      {togglingUserId === member.id
+                        ? t.users.updatingStatus
+                        : isActive
+                          ? t.users.deactivateButton
+                          : t.users.reactivateButton}
+                    </button>
+                  </div>
                 )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

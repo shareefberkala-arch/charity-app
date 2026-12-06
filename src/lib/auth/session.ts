@@ -9,6 +9,7 @@ const PROFILE_SELECT =
 export const getAuthSession = cache(async (): Promise<{
   userId: string;
   email: string | null;
+  mustChangePassword: boolean;
   aal: { currentLevel: string | null; nextLevel: string | null };
 }> => {
   const supabase = await createClient();
@@ -21,6 +22,9 @@ export const getAuthSession = cache(async (): Promise<{
   if (!userId) {
     redirect("/login");
   }
+
+  const appMetadata = (claims?.app_metadata ?? {}) as Record<string, unknown>;
+  const mustChangePassword = appMetadata.must_change_password === true;
 
   const claimAal = claims?.aal ? String(claims.aal) : null;
   let aal = {
@@ -40,6 +44,7 @@ export const getAuthSession = cache(async (): Promise<{
   return {
     userId,
     email: claims?.email ? String(claims.email) : null,
+    mustChangePassword,
     aal,
   };
 });
@@ -47,29 +52,41 @@ export const getAuthSession = cache(async (): Promise<{
 export const getCurrentUserProfile = cache(async (): Promise<{
   userId: string;
   email: string | null;
+  mustChangePassword: boolean;
   profile: Profile | null;
   aal: { currentLevel: string | null; nextLevel: string | null };
 }> => {
-  const { userId, email, aal } = await getAuthSession();
+  const { userId, email, mustChangePassword, aal } = await getAuthSession();
   const supabase = await createClient();
 
-  const { data: profile } = await supabase
+  const { data: rawProfile } = await supabase
     .from("profiles")
     .select(PROFILE_SELECT)
     .eq("id", userId)
     .maybeSingle();
 
+  const profile = (rawProfile as unknown as Profile | null) ?? null;
+
+  if (profile && profile.is_active === false) {
+    redirect("/login?disabled=1");
+  }
+
   return {
     userId,
     email,
-    profile: (profile as Profile | null) ?? null,
+    mustChangePassword,
+    profile,
     aal,
   };
 });
 
 export async function requireRole(allowedRoles: UserRole[]): Promise<Profile> {
   const { profile } = await getCurrentUserProfile();
-  if (!profile || !allowedRoles.includes(profile.role)) {
+  if (
+    !profile ||
+    profile.is_active === false ||
+    !allowedRoles.includes(profile.role)
+  ) {
     redirect("/dashboard");
   }
   return profile;

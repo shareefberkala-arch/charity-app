@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { KeyRound, LogOut } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import {
+  clearSessionActivity,
+  markSessionActivity,
+} from "@/components/auth/SessionTimeoutGuard";
 import { t } from "@/lib/i18n";
+import { createClient } from "@/lib/supabase/client";
 
 export function MfaVerifyForm() {
   const [factorId, setFactorId] = useState<string | null>(null);
@@ -44,8 +48,28 @@ export function MfaVerifyForm() {
         });
 
       if (verifyError) {
-        setError(t.mfa.invalidCode);
+        const msg = String(verifyError.message ?? "").toLowerCase();
+        if (
+          verifyError.status === 429 ||
+          msg.includes("rate limit") ||
+          msg.includes("too many")
+        ) {
+          setError(t.mfa.rateLimited);
+        } else {
+          setError(t.mfa.invalidCode);
+        }
         setLoading(false);
+        return;
+      }
+
+      markSessionActivity();
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const appMeta = (user?.app_metadata ?? {}) as Record<string, unknown>;
+      if (appMeta.must_change_password === true) {
+        window.location.assign("/change-password");
         return;
       }
 
@@ -57,6 +81,7 @@ export function MfaVerifyForm() {
   }
 
   async function handleSignOut() {
+    clearSessionActivity();
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.assign("/login");

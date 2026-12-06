@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { AdminApplicationReview } from "@/components/applications/AdminApplicationReview";
 import { AidHistorySection } from "@/components/applications/AidHistorySection";
 import { ApplicationForm } from "@/components/applications/ApplicationForm";
+import { findDuplicateBeneficiaries } from "@/lib/applications/duplicates";
 import { getActiveTeamLeaders } from "@/lib/applications/leaders";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -159,29 +160,41 @@ export default async function ApplicationDetailPage({
       )
     );
 
-    const [signedPhotoResult, districtResult, profilesResult, aidRecords] =
-      await Promise.all([
-        signedPhotoPromise,
-        validDistrictId
-          ? supabase
-              .from("districts")
-              .select("id, name, code")
-              .eq("id", validDistrictId)
-              .maybeSingle()
-          : Promise.resolve({ data: null }),
-        relatedProfileIds.length > 0
-          ? supabase
-              .from("profiles")
-              .select("id, full_name, phone, email, team_code")
-              .in("id", relatedProfileIds)
-          : Promise.resolve({
-              data: [] as Pick<
-                Profile,
-                "id" | "full_name" | "phone" | "email" | "team_code"
-              >[],
-            }),
-        aidHistoryPromise,
-      ]);
+    const [
+      signedPhotoResult,
+      districtResult,
+      profilesResult,
+      aidRecords,
+      possibleDuplicates,
+    ] = await Promise.all([
+      signedPhotoPromise,
+      validDistrictId
+        ? supabase
+            .from("districts")
+            .select("id, name, code")
+            .eq("id", validDistrictId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      relatedProfileIds.length > 0
+        ? supabase
+            .from("profiles")
+            .select("id, full_name, phone, email, team_code")
+            .in("id", relatedProfileIds)
+        : Promise.resolve({
+            data: [] as Pick<
+              Profile,
+              "id" | "full_name" | "phone" | "email" | "team_code"
+            >[],
+          }),
+      aidHistoryPromise,
+      findDuplicateBeneficiaries(supabase, {
+        fullName: String(beneficiary.full_name ?? ""),
+        dateOfBirth: String(beneficiary.date_of_birth ?? ""),
+        phone: String(beneficiary.phone ?? ""),
+        place: String(beneficiary.place ?? ""),
+        excludeId: String(beneficiary.id),
+      }),
+    ]);
 
     const profileMap = new Map(
       (profilesResult.data ?? []).map((p) => [String(p.id), p])
@@ -221,6 +234,7 @@ export default async function ApplicationDetailPage({
           }
           enteredByAdmin={enteredByAdmin}
           canEdit={canEditAsAdmin}
+          possibleDuplicates={possibleDuplicates}
         />
 
         {isApproved && (

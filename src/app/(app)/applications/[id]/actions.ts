@@ -28,11 +28,11 @@ async function assertSuperAdmin() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (profile?.role !== "super_admin") {
+  if (profile?.is_active === false || profile?.role !== "super_admin") {
     return { supabase, error: t.app.unexpectedError };
   }
 
@@ -143,12 +143,13 @@ export async function addAidRecordAction(
 
   const { data: callerProfile } = await supabase
     .from("profiles")
-    .select("id, full_name, role")
+    .select("id, full_name, role, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
   if (
     !callerProfile ||
+    callerProfile.is_active === false ||
     (callerProfile.role !== "super_admin" &&
       callerProfile.role !== "team_leader")
   ) {

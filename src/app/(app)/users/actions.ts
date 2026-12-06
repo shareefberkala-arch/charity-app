@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { securityConfig } from "@/lib/config/security";
 import { t } from "@/lib/i18n";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 export interface CreateUserInput {
   fullName: string;
@@ -44,12 +45,13 @@ export async function createTeamUserAction(
 
   const { data: callerProfile } = await supabase
     .from("profiles")
-    .select("id, role, district_id")
+    .select("id, role, district_id, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
   if (
     !callerProfile ||
+    callerProfile.is_active === false ||
     (callerProfile.role !== "super_admin" &&
       callerProfile.role !== "team_leader")
   ) {
@@ -64,7 +66,7 @@ export async function createTeamUserAction(
   if (!fullName || !phone || !email) {
     return { ok: false, error: t.app.requiredField };
   }
-  if (password.length < 8) {
+  if (password.length < securityConfig.minPasswordLength) {
     return { ok: false, error: t.users.passwordTooShort };
   }
 
@@ -117,13 +119,13 @@ export async function createTeamUserAction(
 
       const { data: leader } = await supabase
         .from("profiles")
-        .select("id, role, district_id")
+        .select("id, role, district_id, is_active")
         .eq("id", leaderId)
         .eq("role", "team_leader")
         .maybeSingle();
 
       const leaderDistrictId = parseDistrictId(leader?.district_id);
-      if (!leader || !leaderDistrictId) {
+      if (!leader || leader.is_active === false || !leaderDistrictId) {
         return { ok: false, error: t.users.leaderRequired };
       }
 
@@ -141,6 +143,7 @@ export async function createTeamUserAction(
       password,
       email_confirm: true,
       user_metadata: { full_name: fullName },
+      app_metadata: { must_change_password: true },
     });
 
   if (authError || !createdAuth.user) {
@@ -159,12 +162,77 @@ export async function createTeamUserAction(
     district_id: resolvedDistrictId,
     team_code: resolvedTeamCode,
     leader_id: resolvedLeaderId,
+    is_active: true,
   });
 
   if (profileError) {
     // Avoid orphaned auth accounts if profile insertion fails.
     await admin.auth.admin.deleteUser(createdAuth.user.id);
     return { ok: false, error: profileError.message };
+  }
+
+  revalidatePath("/users");
+  return { ok: true };
+}
+
+export async function toggleUserActiveAction(
+  targetUserId: string,
+  nextActive: boolean
+): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: t.app.unexpectedError };
+  }
+
+  const cleanTargetId = String(targetUserId ?? "").trim();
+  if (!cleanTargetId || cleanTargetId === String(user.id)) {
+    return { ok: false, error: t.app.unexpectedError };
+  }
+
+  const { data: callerProfile } = await supabase
+    .from("profiles")
+    .select("id, role, is_active")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (
+    !callerProfile ||
+    callerProfile.is_active === false ||
+    (callerProfile.role !== "super_admin" &&
+      callerProfile.role !== "team_leader")
+  ) {
+    return { ok: false, error: t.app.unexpectedError };
+  }
+
+  const { data: targetProfile } = await supabase
+    .from("profiles")
+    .select("id, role, leader_id")
+    .eq("id", cleanTargetId)
+    .maybeSingle();
+
+  if (!targetProfile || targetProfile.role === "super_admin") {
+    return { ok: false, error: t.app.unexpectedError };
+  }
+
+  if (
+    callerProfile.role === "team_leader" &&
+    (targetProfile.role !== "team_member" ||
+      String(targetProfile.leader_id ?? "") !== String(callerProfile.id))
+  ) {
+    return { ok: false, error: t.app.unexpectedError };
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ is_active: Boolean(nextActive) })
+    .eq("id", cleanTargetId);
+
+  if (error) {
+    return { ok: false, error: error.message };
   }
 
   revalidatePath("/users");

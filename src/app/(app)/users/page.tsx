@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { District, Profile } from "@/types/database";
 
 const USER_PROFILE_SELECT =
-  "id, full_name, phone, email, role, district_id, team_code, leader_id, created_at, district:districts(id, name, code)";
+  "id, full_name, phone, email, role, district_id, team_code, leader_id, is_active, created_at, district:districts(id, name, code)";
 
 export default async function UsersPage() {
   const currentProfile = await requireRole(["super_admin", "team_leader"]);

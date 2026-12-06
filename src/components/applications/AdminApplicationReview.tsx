@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   CreditCard,
@@ -19,7 +20,12 @@ import {
 } from "@/app/(app)/applications/[id]/actions";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { t } from "@/lib/i18n";
-import type { Beneficiary, District, Profile } from "@/types/database";
+import type {
+  Beneficiary,
+  District,
+  DuplicateMatchItem,
+  Profile,
+} from "@/types/database";
 
 interface AdminApplicationReviewProps {
   beneficiary: Beneficiary;
@@ -29,6 +35,7 @@ interface AdminApplicationReviewProps {
   leader: Pick<Profile, "id" | "full_name" | "team_code"> | null;
   enteredByAdmin?: boolean;
   canEdit?: boolean;
+  possibleDuplicates?: DuplicateMatchItem[];
 }
 
 type PendingAction = "approve" | "returned" | "rejected" | null;
@@ -41,6 +48,7 @@ export function AdminApplicationReview({
   leader,
   enteredByAdmin = false,
   canEdit = false,
+  possibleDuplicates = [],
 }: AdminApplicationReviewProps) {
   const router = useRouter();
 
@@ -132,6 +140,12 @@ export function AdminApplicationReview({
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <StatusBadge status={status} />
+              {possibleDuplicates.length > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                  <AlertTriangle className="h-3 w-3" />
+                  {t.applications.possibleDuplicateBadge}
+                </span>
+              )}
               {enteredByAdmin && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
                   <ShieldCheck className="h-3 w-3" />
@@ -158,6 +172,49 @@ export function AdminApplicationReview({
             </Link>
           )}
       </div>
+
+      {/* Possible Duplicates Warning for super_admin */}
+      {possibleDuplicates.length > 0 && (
+        <div className="space-y-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div className="text-sm">
+              <p className="font-semibold">
+                {t.applications.possibleDuplicateAdminTitle}
+              </p>
+              <p className="mt-0.5 text-amber-900">
+                {t.applications.possibleDuplicateAdminBody}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            {possibleDuplicates.map((dup) => (
+              <Link
+                key={dup.id}
+                href={`/applications/${dup.id}`}
+                className="rounded-xl border border-amber-200 bg-white p-3 text-xs transition hover:border-amber-400"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">
+                    {dup.full_name}
+                  </span>
+                  <StatusBadge status={dup.status} />
+                </div>
+                <p className="mt-1 text-slate-600">
+                  {dup.place || "—"}
+                  {dup.id_number ? ` · ${dup.id_number}` : ""}
+                </p>
+                <p className="mt-1 font-medium text-amber-800">
+                  {dup.reasons
+                    .map((r) => t.applications.duplicateReasons[r])
+                    .join(", ")}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Approved ID Number + View ID Card Banner */}
       {status === "approved" && (

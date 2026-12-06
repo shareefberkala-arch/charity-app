@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/layout/AppShell";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { getAuthSession, getCurrentUserProfile } from "@/lib/auth/session";
+import { isMfaMandatoryForRole } from "@/lib/config/security";
 import { t } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import type { NotificationItem } from "@/types/database";
@@ -16,15 +17,16 @@ export default async function AppLayout({
   const { userId } = await getAuthSession();
   const supabase = await createClient();
 
-  const [{ profile, aal }, notificationsResult] = await Promise.all([
-    getCurrentUserProfile(),
-    supabase
-      .from("notifications")
-      .select(NOTIFICATION_SELECT)
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(25),
-  ]);
+  const [{ profile, aal, mustChangePassword }, notificationsResult] =
+    await Promise.all([
+      getCurrentUserProfile(),
+      supabase
+        .from("notifications")
+        .select(NOTIFICATION_SELECT)
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(25),
+    ]);
 
   if (!profile) {
     return (
@@ -38,16 +40,17 @@ export default async function AppLayout({
   }
 
   const requiresMfaSetup =
-    profile.role === "super_admin" && aal.currentLevel !== "aal2";
+    isMfaMandatoryForRole(profile.role) && aal.currentLevel !== "aal2";
+  const requiresGate = mustChangePassword || requiresMfaSetup;
 
-  const initialNotifications: NotificationItem[] = requiresMfaSetup
+  const initialNotifications: NotificationItem[] = requiresGate
     ? []
     : ((notificationsResult.data as NotificationItem[]) ?? []);
 
   return (
     <AppShell
       profile={profile}
-      requiresMfaSetup={requiresMfaSetup}
+      requiresGate={requiresGate}
       initialNotifications={initialNotifications}
     >
       {children}
