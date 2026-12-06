@@ -88,7 +88,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (!userId) {
-    if (isLoginRoute) {
+    if (isLoginRoute || pathname === "/") {
       return supabaseResponse;
     }
     return redirectWithCookies("/login");

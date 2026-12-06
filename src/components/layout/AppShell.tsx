@@ -244,8 +244,8 @@ export function AppShell({
         </header>
 
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white px-2.5 sm:px-4 md:hidden print:hidden">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-1.5 border-b border-slate-200 bg-white px-2 sm:gap-2 sm:px-4 md:hidden print:hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             <OrgLogo sizeClass="h-8 w-8" iconClass="h-4 w-4" roundedClass="rounded-lg" />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-slate-900">
@@ -268,33 +268,33 @@ export function AppShell({
             <Link
               href="/change-password"
               aria-label={t.nav.changePassword}
-              className={`flex h-10 w-9 items-center justify-center rounded-xl transition sm:h-11 sm:w-11 ${
+              className={`flex h-9 w-8 items-center justify-center rounded-xl transition sm:h-11 sm:w-11 ${
                 pathname === "/change-password"
                   ? "bg-emerald-50 text-emerald-700"
                   : "text-slate-600 hover:bg-slate-100"
               }`}
             >
-              <KeyRound className="h-5 w-5" />
+              <KeyRound className="h-4 w-4 sm:h-5 sm:w-5" />
             </Link>
             <Link
               href="/security"
               aria-label={t.nav.security}
-              className={`flex h-10 w-9 items-center justify-center rounded-xl transition sm:h-11 sm:w-11 ${
+              className={`flex h-9 w-8 items-center justify-center rounded-xl transition sm:h-11 sm:w-11 ${
                 pathname === "/security"
                   ? "bg-emerald-50 text-emerald-700"
                   : "text-slate-600 hover:bg-slate-100"
               }`}
             >
-              <Shield className="h-5 w-5" />
+              <Shield className="h-4 w-4 sm:h-5 sm:w-5" />
             </Link>
             <button
               type="button"
               onClick={handleSignOut}
               disabled={signingOut}
               aria-label={t.nav.logout}
-              className="flex h-10 w-9 items-center justify-center rounded-xl text-slate-600 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-60 sm:h-11 sm:w-11"
+              className="flex h-9 w-8 items-center justify-center rounded-xl text-slate-600 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-60 sm:h-11 sm:w-11"
             >
-              <LogOut className="h-5 w-5" />
+              <LogOut className="h-4 w-4 sm:h-5 sm:w-5" />
             </button>
           </div>
         </header>

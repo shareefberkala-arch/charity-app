@@ -37,6 +37,8 @@ const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
   "/offline",
   "/manifest.webmanifest",
+  "/favicon.ico",
+  "/favicon-32x32.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon-maskable-512.png",
@@ -84,7 +86,15 @@ function isCacheableStaticAsset(url) {
   if (url.pathname.startsWith("/_next/static/")) return true;
   if (url.pathname.startsWith("/icons/")) return true;
   if (url.pathname === "/manifest.webmanifest") return true;
-  if (url.pathname === "/logo.svg" || url.pathname === "/logo.png") return true;
+  if (
+    url.pathname === "/logo.svg" ||
+    url.pathname === "/logo.png" ||
+    url.pathname === "/org-banner.png" ||
+    url.pathname === "/favicon.ico" ||
+    url.pathname === "/favicon-32x32.png"
+  ) {
+    return true;
+  }
   return false;
 }
 

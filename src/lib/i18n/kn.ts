@@ -725,4 +725,17 @@ export const kn: Translations = {
     offlinePageBack: "ಹಿಂದಕ್ಕೆ ಹೋಗಿ",
     offlineEditDraftLabel: "ಆಫ್‌ಲೈನ್ ಕರಡು ತೆರೆಯಿರಿ",
   },
+  landing: {
+    signInButton: "ಸೈನ್ ಇನ್",
+    verifyIdCardButton: "ಐಡಿ ಕಾರ್ಡ್ ಪರಿಶೀಲಿಸಿ",
+    verifyHelpTitle: "ಐಡಿ ಕಾರ್ಡ್ ಅನ್ನು ಹೇಗೆ ಪರಿಶೀಲಿಸುವುದು",
+    verifyHelpBody:
+      "ಐಡಿ ಕಾರ್ಡ್‌ನ ಹಿಂಭಾಗದಲ್ಲಿರುವ QR ಕೋಡ್ ಅನ್ನು ನಿಮ್ಮ ಫೋನ್ ಕ್ಯಾಮೆರಾ ಅಥವಾ QR ಸ್ಕ್ಯಾನರ್ ಬಳಸಿ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ. ಸ್ಕ್ಯಾನ್ ಮಾಡಿದಾಗ ಕಾರ್ಡ್ ಮಾನ್ಯವಾಗಿದೆ ಮತ್ತು ಸಕ್ರಿಯವಾಗಿದೆ ಎಂಬುದನ್ನು ತೋರಿಸುವ ಪರಿಶೀಲನಾ ಪುಟವು ತೆರೆಯುತ್ತದೆ.",
+    contactTitle: "ಸಂಪರ್ಕ ವಿವರಗಳು",
+    addressLabel: "ವಿಳಾಸ",
+    phoneLabel: "ಫೋನ್",
+    websiteLabel: "ವೆಬ್‌ಸೈಟ್",
+    emailLabel: "ಇಮೇಲ್",
+    regNoLabel: "ನೋಂದಣಿ ಸಂಖ್ಯೆ",
+  },
 };

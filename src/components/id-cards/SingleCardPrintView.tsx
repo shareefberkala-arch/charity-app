@@ -52,6 +52,8 @@ export function SingleCardPrintView({
             background: #ffffff !important;
             margin: 0 !important;
             padding: 0 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
         }
       `}</style>
@@ -90,7 +92,7 @@ export function SingleCardPrintView({
       {/* Printable Cards Container: side by side, 10mm gap, centred on A4 */}
       <div
         ref={printAreaRef}
-        className="flex flex-col items-center gap-6 md:flex-row md:items-start md:justify-center md:gap-[10mm] print:flex print:min-h-[186mm] print:w-full print:flex-row print:items-center print:justify-center print:gap-[10mm]"
+        className="flex flex-col items-center gap-6 overflow-x-auto py-1 md:flex-row md:items-start md:justify-center md:gap-[10mm] print:flex print:min-h-[186mm] print:w-full print:break-inside-avoid print:flex-row print:items-center print:justify-center print:gap-[10mm] print:overflow-visible print:py-0"
       >
         <div className="flex flex-col items-center">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 print:hidden">

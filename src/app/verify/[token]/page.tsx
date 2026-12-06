@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { unstable_noStore as noStore } from "next/cache";
 import { CheckCircle2, ShieldCheck, XCircle } from "lucide-react";
+import { OrgBannerBand } from "@/components/common/OrgBanner";
 import { OrgLogo } from "@/components/common/OrgLogo";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { getOrganizationName } from "@/config/organization";
@@ -59,11 +60,11 @@ export default async function VerifyIdCardPage({
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-8">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-3 py-6 sm:px-4 sm:py-8">
       <div className="mb-4 flex w-full max-w-md justify-end">
         <LanguageSwitcher />
       </div>
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
         <div className="mb-5 flex items-center gap-3 border-b border-slate-100 pb-4">
           <OrgLogo sizeClass="h-10 w-10" iconClass="h-5 w-5" roundedClass="rounded-xl" />
           <div>
@@ -147,6 +148,13 @@ export default async function VerifyIdCardPage({
           </div>
         )}
       </div>
+
+      <footer className="mt-4 w-full max-w-md">
+        <OrgBannerBand
+          className="overflow-hidden rounded-2xl bg-[#072f21] px-3 py-2.5 shadow-sm sm:px-4"
+          imgClassName="mx-auto max-h-14 w-full object-contain"
+        />
+      </footer>
     </main>
   );
 }

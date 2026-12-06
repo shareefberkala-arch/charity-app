@@ -6,11 +6,14 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: ORGANIZATION.name,
     short_name: ORGANIZATION.name,
-    description: ORGANIZATION.tagline?.trim() || en.app.tagline,
+    description:
+      ORGANIZATION.full_name?.trim() ||
+      ORGANIZATION.tagline?.trim() ||
+      en.app.tagline,
     start_url: "/",
     display: "standalone",
-    background_color: "#f8fafc",
-    theme_color: "#059669",
+    background_color: "#ffffff",
+    theme_color: "#15803d",
     icons: [
       {
         src: "/icons/icon-192.png",

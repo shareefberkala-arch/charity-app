@@ -20,7 +20,7 @@ export function LanguageSwitcher({
           aria-label={t.language.label}
           value={locale}
           onChange={(e) => setLocale(e.target.value as Locale)}
-          className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 shadow-xs outline-none focus:border-emerald-500"
+          className="min-h-9 max-w-[76px] rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs font-medium text-slate-700 shadow-xs outline-none focus:border-emerald-500 sm:max-w-none sm:px-2"
         >
           {SUPPORTED_LOCALES.map((code) => (
             <option key={code} value={code}>

@@ -83,6 +83,8 @@ export function BulkCardsPrintView({
             background: #ffffff !important;
             margin: 0 !important;
             padding: 0 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           .a4-sheet {
             break-after: page;
@@ -145,7 +147,10 @@ export function BulkCardsPrintView({
           {t.idCards.noCardsSelected}
         </div>
       ) : (
-        <div ref={printAreaRef} className="space-y-8 print:space-y-0">
+        <div
+          ref={printAreaRef}
+          className="space-y-8 overflow-x-auto print:space-y-0 print:overflow-visible"
+        >
           {sheets.map((sheet) => (
             <div key={sheet.sheetIndex} className="space-y-8 print:space-y-0">
               {/* Front A4 Sheet */}

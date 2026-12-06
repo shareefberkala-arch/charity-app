@@ -724,4 +724,17 @@ export const ml: Translations = {
     offlinePageBack: "തിരികെ പോകുക",
     offlineEditDraftLabel: "ഓഫ്‌ലൈൻ ഡ്രാഫ്റ്റ് തുറക്കുക",
   },
+  landing: {
+    signInButton: "സൈൻ ഇൻ",
+    verifyIdCardButton: "ഐഡി കാർഡ് പരിശോധിക്കുക",
+    verifyHelpTitle: "ഐഡി കാർഡ് എങ്ങനെ പരിശോധിക്കാം",
+    verifyHelpBody:
+      "ഐഡി കാർഡിന്റെ പിൻഭാഗത്തുള്ള QR കോഡ് ഫോൺ ക്യാമറയോ QR സ്കാനറോ ഉപയോഗിച്ച് സ്കാൻ ചെയ്യുക. സ്കാൻ ചെയ്യുമ്പോൾ കാർഡ് സാധുവും സജീവവുമാണോ എന്ന് കാണിക്കുന്ന പരിശോധനാ പേജ് തുറന്നുവരും.",
+    contactTitle: "ബന്ധപ്പെടാനുള്ള വിവരങ്ങൾ",
+    addressLabel: "വിലാസം",
+    phoneLabel: "ഫോൺ",
+    websiteLabel: "വെബ്സൈറ്റ്",
+    emailLabel: "ഇമെയിൽ",
+    regNoLabel: "രജിസ്ട്രേഷൻ നമ്പർ",
+  },
 };

@@ -174,7 +174,7 @@ export function NotificationBell({
         onClick={() => setOpen((prev) => !prev)}
         aria-label={t.notifications.title}
         aria-expanded={open}
-        className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100"
+        className="relative flex h-9 w-8 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 sm:h-11 sm:w-11"
       >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (

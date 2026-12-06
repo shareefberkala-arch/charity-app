@@ -732,6 +732,19 @@ export const en = {
     offlinePageBack: "Go Back",
     offlineEditDraftLabel: "Open Offline Draft",
   },
+  landing: {
+    signInButton: "Sign in",
+    verifyIdCardButton: "Verify an ID card",
+    verifyHelpTitle: "How to verify an ID card",
+    verifyHelpBody:
+      "Scan the QR code on the back of the ID card using your phone camera or a QR scanner. Scanning the code opens the verification page showing whether the card is valid and active.",
+    contactTitle: "Contact",
+    addressLabel: "Address",
+    phoneLabel: "Phone",
+    websiteLabel: "Website",
+    emailLabel: "Email",
+    regNoLabel: "Reg. No.",
+  },
 } as const;
 
 type WidenLiterals<T> = T extends string
