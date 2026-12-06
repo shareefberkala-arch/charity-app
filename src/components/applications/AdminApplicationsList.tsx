@@ -14,12 +14,13 @@ import {
 } from "lucide-react";
 import { BeneficiaryFilterBar } from "@/components/applications/BeneficiaryFilterBar";
 import { StatusBadge } from "@/components/applications/StatusBadge";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   buildFilterQueryString,
   type BeneficiaryListFilters,
   type FilterTeamOption,
 } from "@/lib/applications/filters";
-import { t } from "@/lib/i18n";
+import { formatNumber } from "@/lib/i18n";
 import type { Beneficiary, District } from "@/types/database";
 
 export interface AdminApplicationListItem extends Beneficiary {
@@ -51,6 +52,7 @@ export function AdminApplicationsList({
   filters,
 }: AdminApplicationsListProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   function goToPage(nextPage: number) {
@@ -204,10 +206,14 @@ export function AdminApplicationsList({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <p className="text-sm text-slate-600">
             {t.adminReview.showingPage}{" "}
-            <span className="font-semibold text-slate-900">{filters.page}</span>{" "}
+            <span className="font-semibold text-slate-900">
+              {formatNumber(filters.page, locale)}
+            </span>{" "}
             {t.adminReview.ofPages}{" "}
-            <span className="font-semibold text-slate-900">{totalPages}</span>{" "}
-            ({totalCount} {t.adminReview.totalRecords})
+            <span className="font-semibold text-slate-900">
+              {formatNumber(totalPages, locale)}
+            </span>{" "}
+            ({formatNumber(totalCount, locale)} {t.adminReview.totalRecords})
           </p>
 
           <div className="flex gap-2">

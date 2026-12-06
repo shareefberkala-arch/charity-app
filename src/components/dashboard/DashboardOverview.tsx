@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Clock, Shield } from "lucide-react";
-import { t } from "@/lib/i18n";
+import { formatNumber } from "@/lib/i18n";
+import { getServerTranslations } from "@/lib/i18n/server";
 import type { DashboardMetrics } from "@/lib/dashboard/metrics";
 import { getNavItemsForRole } from "@/lib/navigation";
 import type { BeneficiaryStatus, Profile } from "@/types/database";
@@ -42,12 +43,13 @@ const STATUS_CARDS: Array<{
   },
 ];
 
-export function DashboardOverview({
+export async function DashboardOverview({
   profile,
   metrics,
 }: DashboardOverviewProps) {
+  const { locale, t } = await getServerTranslations();
   const isMember = profile.role === "team_member";
-  const quickLinks = getNavItemsForRole(profile.role).filter(
+  const quickLinks = getNavItemsForRole(profile.role, t).filter(
     (item) => item.href !== "/dashboard"
   );
 
@@ -86,7 +88,7 @@ export function DashboardOverview({
               {t.dashboard.totalApplications}
             </p>
             <p className="text-2xl font-bold text-emerald-950">
-              {metrics.statusCounts.total}
+              {formatNumber(metrics.statusCounts.total, locale)}
             </p>
           </div>
         </div>
@@ -133,7 +135,7 @@ export function DashboardOverview({
                 {t.dashboard.pendingReviewTitle}
               </p>
               <p className="text-2xl font-bold text-blue-950">
-                {metrics.statusCounts.submitted}
+                {formatNumber(metrics.statusCounts.submitted, locale)}
               </p>
             </div>
           </div>
@@ -176,7 +178,9 @@ export function DashboardOverview({
                 <p className="text-xs font-medium">
                   {t.applications.statuses[card.key]}
                 </p>
-                <p className="mt-1 text-2xl font-bold">{count}</p>
+                <p className="mt-1 text-2xl font-bold">
+                  {formatNumber(count, locale)}
+                </p>
               </Link>
             );
           })}
@@ -231,7 +235,7 @@ export function DashboardOverview({
                           >
                             {point.submitted > 0 && (
                               <span className="mb-0.5 text-[10px] font-semibold text-blue-700">
-                                {point.submitted}
+                                {formatNumber(point.submitted, locale)}
                               </span>
                             )}
                             <div
@@ -253,7 +257,7 @@ export function DashboardOverview({
                           >
                             {point.approved > 0 && (
                               <span className="mb-0.5 text-[10px] font-semibold text-emerald-700">
-                                {point.approved}
+                                {formatNumber(point.approved, locale)}
                               </span>
                             )}
                             <div
@@ -300,7 +304,7 @@ export function DashboardOverview({
                           {d.name} ({d.code})
                         </span>
                         <span className="font-semibold text-slate-900">
-                          {d.count}
+                          {formatNumber(d.count, locale)}
                         </span>
                       </div>
                       <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
@@ -338,7 +342,7 @@ export function DashboardOverview({
                           {item.aidType}
                         </span>
                         <span className="font-semibold text-slate-900">
-                          {item.count}
+                          {formatNumber(item.count, locale)}
                         </span>
                       </div>
                       <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">

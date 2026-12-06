@@ -6,10 +6,11 @@ import {
   clearSessionActivity,
   markSessionActivity,
 } from "@/components/auth/SessionTimeoutGuard";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { createClient } from "@/lib/supabase/client";
 
 export function MfaVerifyForm() {
+  const { t } = useI18n();
   const [factorId, setFactorId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export function MfaVerifyForm() {
     }
 
     loadFactor();
-  }, []);
+  }, [t.mfa.noFactorError]);
 
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();

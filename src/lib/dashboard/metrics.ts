@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { DEFAULT_LOCALE, getIntlLocale, type Locale } from "@/lib/i18n";
 import type { BeneficiaryStatus, District, UserRole } from "@/types/database";
 
 export interface StatusCounts {
@@ -51,7 +52,7 @@ const SUBMITTED_PIPELINE_STATUSES: BeneficiaryStatus[] = [
   "returned",
 ];
 
-function getLast12Months(): Array<{
+function getLast12Months(locale: Locale = DEFAULT_LOCALE): Array<{
   key: string;
   label: string;
   startIso: string;
@@ -60,7 +61,7 @@ function getLast12Months(): Array<{
   const now = new Date();
   const baseYear = now.getUTCFullYear();
   const baseMonth = now.getUTCMonth();
-  const formatter = new Intl.DateTimeFormat("en-US", {
+  const formatter = new Intl.DateTimeFormat(getIntlLocale(locale), {
     month: "short",
     year: "2-digit",
     timeZone: "UTC",
@@ -90,7 +91,8 @@ function getLast12Months(): Array<{
 
 export async function loadDashboardMetrics(
   supabase: SupabaseClient,
-  role: UserRole
+  role: UserRole,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<DashboardMetrics> {
   // Always compute status counts via head:true exact count queries (0 rows downloaded).
   const statusPromises = ALL_STATUSES.map(async (status) => {
@@ -117,7 +119,7 @@ export async function loadDashboardMetrics(
     };
   }
 
-  const months = getLast12Months();
+  const months = getLast12Months(locale);
 
   const [statusEntries, districtsRes, aidTypeRows, trendEntries] =
     await Promise.all([

@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { SingleCardPrintView } from "@/components/id-cards/SingleCardPrintView";
 import { requireRole } from "@/lib/auth/session";
 import { buildCardRenderList } from "@/lib/cards/loadCards";
-import { t } from "@/lib/i18n";
+import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Beneficiary } from "@/types/database";
 
@@ -13,9 +13,10 @@ export default async function SingleIdCardPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [profile, { id }] = await Promise.all([
+  const [profile, { id }, { t }] = await Promise.all([
     requireRole(["super_admin", "team_leader"]),
     params,
+    getServerTranslations(),
   ]);
 
   const supabase = await createClient();

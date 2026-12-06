@@ -16,7 +16,8 @@ import {
   type BeneficiaryListFilters,
   type FilterTeamOption,
 } from "@/lib/applications/filters";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { formatDate, formatNumber } from "@/lib/i18n";
 import type { District } from "@/types/database";
 
 const MAX_BULK_CARDS = 20;
@@ -40,13 +41,6 @@ interface ApprovedIdCardsListProps {
   filters: BeneficiaryListFilters;
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  const parsed = Date.parse(iso);
-  if (Number.isNaN(parsed)) return "—";
-  return new Date(parsed).toLocaleDateString();
-}
-
 export function ApprovedIdCardsList({
   items,
   districts,
@@ -57,6 +51,7 @@ export function ApprovedIdCardsList({
   filters,
 }: ApprovedIdCardsListProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [limitWarning, setLimitWarning] = useState(false);
 
@@ -176,7 +171,8 @@ export function ApprovedIdCardsList({
             </label>
             {selectedIds.length > 0 && (
               <span className="text-xs font-semibold text-emerald-700">
-                {selectedIds.length} / {MAX_BULK_CARDS} {t.idCards.selectedCount}
+                {formatNumber(selectedIds.length, locale)} /{" "}
+                {formatNumber(MAX_BULK_CARDS, locale)} {t.idCards.selectedCount}
               </span>
             )}
           </div>
@@ -210,7 +206,8 @@ export function ApprovedIdCardsList({
                         {item.full_name}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {item.districtLabel} · {formatDate(item.approvalDate)}
+                        {item.districtLabel} ·{" "}
+                        {formatDate(item.approvalDate, locale)}
                       </p>
                     </div>
                   </div>
@@ -283,7 +280,7 @@ export function ApprovedIdCardsList({
                         {item.districtLabel}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">
-                        {formatDate(item.approvalDate)}
+                        {formatDate(item.approvalDate, locale)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right">
                         <Link
@@ -307,10 +304,14 @@ export function ApprovedIdCardsList({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <p className="text-sm text-slate-600">
             {t.adminReview.showingPage}{" "}
-            <span className="font-semibold text-slate-900">{filters.page}</span>{" "}
+            <span className="font-semibold text-slate-900">
+              {formatNumber(filters.page, locale)}
+            </span>{" "}
             {t.adminReview.ofPages}{" "}
-            <span className="font-semibold text-slate-900">{totalPages}</span>{" "}
-            ({totalCount} {t.adminReview.totalRecords})
+            <span className="font-semibold text-slate-900">
+              {formatNumber(totalPages, locale)}
+            </span>{" "}
+            ({formatNumber(totalCount, locale)} {t.adminReview.totalRecords})
           </p>
 
           <div className="flex gap-2">

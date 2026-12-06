@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, ScrollText } from "lucide-react";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { formatDateTime, formatNumber } from "@/lib/i18n";
 import type { AuditLogRow } from "@/types/database";
 
 export interface AuditActorOption {
@@ -53,6 +54,7 @@ function formatValue(val: unknown): string {
 }
 
 function CollapsibleValue({ value }: { value: unknown }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const text = formatValue(value);
   const isLong = text.length > LONG_VALUE_THRESHOLD || text.includes("\n");
@@ -78,6 +80,7 @@ function CollapsibleValue({ value }: { value: unknown }) {
 }
 
 function AuditDiffView({ log }: { log: AuditLogRow }) {
+  const { t } = useI18n();
   const [showUnchanged, setShowUnchanged] = useState(false);
   const action = String(log.action ?? "").toUpperCase();
   const oldData = log.old_data ?? {};
@@ -223,6 +226,7 @@ export function AuditLogsViewer({
   filters,
 }: AuditLogsViewerProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const [fromDate, setFromDate] = useState(filters.from);
   const [toDate, setToDate] = useState(filters.to);
 
@@ -419,7 +423,7 @@ export function AuditLogsViewer({
                       {actorLabel}
                     </span>
                     {" · "}
-                    <span>{new Date(log.at).toLocaleString()}</span>
+                    <span>{formatDateTime(log.at, locale)}</span>
                   </div>
                 </div>
 
@@ -436,10 +440,14 @@ export function AuditLogsViewer({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <p className="text-sm text-slate-600">
             {t.adminReview.showingPage}{" "}
-            <span className="font-semibold text-slate-900">{filters.page}</span>{" "}
+            <span className="font-semibold text-slate-900">
+              {formatNumber(filters.page, locale)}
+            </span>{" "}
             {t.adminReview.ofPages}{" "}
-            <span className="font-semibold text-slate-900">{totalPages}</span>{" "}
-            ({totalCount} {t.adminReview.totalRecords})
+            <span className="font-semibold text-slate-900">
+              {formatNumber(totalPages, locale)}
+            </span>{" "}
+            ({formatNumber(totalCount, locale)} {t.adminReview.totalRecords})
           </p>
 
           <div className="flex gap-2">

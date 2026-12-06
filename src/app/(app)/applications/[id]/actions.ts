@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { t } from "@/lib/i18n";
+import { type Translations } from "@/lib/i18n";
+import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type { AidRecordItem } from "@/types/database";
 
@@ -16,7 +17,7 @@ export interface ReviewResult {
   error?: string;
 }
 
-async function assertSuperAdmin() {
+async function assertSuperAdmin(t: Translations) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -39,21 +40,25 @@ async function assertSuperAdmin() {
   return { supabase, error: null };
 }
 
-function formatRpcError(error: {
-  message?: string;
-  details?: string | null;
-  hint?: string | null;
-}): string {
+function formatRpcError(
+  error: {
+    message?: string;
+    details?: string | null;
+    hint?: string | null;
+  },
+  fallback: string
+): string {
   const parts = [error.message, error.details, error.hint]
     .map((part) => String(part ?? "").trim())
     .filter(Boolean);
-  return parts.length > 0 ? parts.join(" — ") : t.app.unexpectedError;
+  return parts.length > 0 ? parts.join(" — ") : fallback;
 }
 
 export async function approveBeneficiaryAction(
   beneficiaryId: string
 ): Promise<ApproveResult> {
-  const { supabase, error: authError } = await assertSuperAdmin();
+  const { t } = await getServerTranslations();
+  const { supabase, error: authError } = await assertSuperAdmin(t);
   if (authError) return { ok: false, error: authError };
 
   const cleanId = String(beneficiaryId ?? "").trim();
@@ -66,7 +71,7 @@ export async function approveBeneficiaryAction(
   });
 
   if (error) {
-    return { ok: false, error: formatRpcError(error) };
+    return { ok: false, error: formatRpcError(error, t.app.unexpectedError) };
   }
 
   revalidatePath("/applications");
@@ -84,7 +89,8 @@ export async function reviewBeneficiaryAction(
   status: "returned" | "rejected",
   note: string
 ): Promise<ReviewResult> {
-  const { supabase, error: authError } = await assertSuperAdmin();
+  const { t } = await getServerTranslations();
+  const { supabase, error: authError } = await assertSuperAdmin(t);
   if (authError) return { ok: false, error: authError };
 
   const cleanId = String(beneficiaryId ?? "").trim();
@@ -106,7 +112,7 @@ export async function reviewBeneficiaryAction(
   });
 
   if (error) {
-    return { ok: false, error: formatRpcError(error) };
+    return { ok: false, error: formatRpcError(error, t.app.unexpectedError) };
   }
 
   revalidatePath("/applications");
@@ -132,7 +138,10 @@ export interface AddAidRecordResult {
 export async function addAidRecordAction(
   input: AddAidRecordInput
 ): Promise<AddAidRecordResult> {
-  const supabase = await createClient();
+  const [supabase, { t }] = await Promise.all([
+    createClient(),
+    getServerTranslations(),
+  ]);
   const {
     data: { user },
   } = await supabase.auth.getUser();

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { securityConfig } from "@/lib/config/security";
-import { t } from "@/lib/i18n";
+import { getServerTranslations } from "@/lib/i18n/server";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 export interface CreateUserInput {
@@ -34,7 +34,10 @@ function parseDistrictId(value: unknown): number | null {
 export async function createTeamUserAction(
   input: CreateUserInput
 ): Promise<ActionResult> {
-  const supabase = await createClient();
+  const [supabase, { t }] = await Promise.all([
+    createClient(),
+    getServerTranslations(),
+  ]);
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -179,7 +182,10 @@ export async function toggleUserActiveAction(
   targetUserId: string,
   nextActive: boolean
 ): Promise<ActionResult> {
-  const supabase = await createClient();
+  const [supabase, { t }] = await Promise.all([
+    createClient(),
+    getServerTranslations(),
+  ]);
   const {
     data: { user },
   } = await supabase.auth.getUser();

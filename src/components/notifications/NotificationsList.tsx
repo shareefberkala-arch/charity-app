@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Bell, Check, CheckCheck } from "lucide-react";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { formatDateTime, translateNotificationText } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem } from "@/types/database";
 
@@ -17,6 +18,7 @@ export function NotificationsList({
   initialNotifications,
 }: NotificationsListProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(initialNotifications);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
@@ -155,14 +157,17 @@ export function NotificationsList({
                     <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
                   )}
                   <p className="truncate text-sm font-semibold text-slate-900">
-                    {item.title || t.notifications.defaultTitle}
+                    {translateNotificationText(item.title, t) ||
+                      t.notifications.defaultTitle}
                   </p>
                 </div>
                 {item.message && (
-                  <p className="mt-1 text-sm text-slate-600">{item.message}</p>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {translateNotificationText(item.message, t)}
+                  </p>
                 )}
                 <p className="mt-1.5 text-xs text-slate-400">
-                  {new Date(item.created_at).toLocaleString()}
+                  {formatDateTime(item.created_at, locale)}
                 </p>
               </button>
 

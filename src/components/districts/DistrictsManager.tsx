@@ -6,7 +6,7 @@ import {
   createDistrictAction,
   updateDistrictAction,
 } from "@/app/(app)/districts/actions";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { District } from "@/types/database";
 
 interface DistrictsManagerProps {
@@ -14,6 +14,7 @@ interface DistrictsManagerProps {
 }
 
 export function DistrictsManager({ initialDistricts }: DistrictsManagerProps) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState<District | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");

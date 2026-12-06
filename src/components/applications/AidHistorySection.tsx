@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CheckCircle2, HandHeart, Plus } from "lucide-react";
 import { addAidRecordAction } from "@/app/(app)/applications/[id]/actions";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { formatCurrencyAmount, formatDate, formatNumber } from "@/lib/i18n";
 import type { AidRecordItem } from "@/types/database";
 
 interface AidHistorySectionProps {
@@ -14,22 +15,6 @@ interface AidHistorySectionProps {
   canAddRecord: boolean;
 }
 
-function formatAmount(value: number): string {
-  const num = Number(value ?? 0);
-  if (!Number.isFinite(num)) return "0.00";
-  return num.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
-function formatDate(raw: string): string {
-  if (!raw) return "—";
-  const parsed = Date.parse(raw);
-  if (Number.isNaN(parsed)) return raw;
-  return new Date(parsed).toLocaleDateString();
-}
-
 export function AidHistorySection({
   beneficiaryId,
   defaultAidType,
@@ -37,6 +22,7 @@ export function AidHistorySection({
   canAddRecord,
 }: AidHistorySectionProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const todayIso = new Date().toISOString().split("T")[0];
 
   const [records, setRecords] = useState<AidRecordItem[]>(initialRecords);
@@ -106,11 +92,11 @@ export function AidHistorySection({
 
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-right">
           <p className="text-[11px] font-medium text-emerald-700">
-            {t.aidRecords.totalAidLabel} ({records.length}{" "}
+            {t.aidRecords.totalAidLabel} ({formatNumber(records.length, locale)}{" "}
             {t.aidRecords.recordCountSuffix})
           </p>
           <p className="text-lg font-bold text-emerald-950">
-            {formatAmount(totalAid)}
+            {formatCurrencyAmount(totalAid, locale)}
           </p>
         </div>
       </div>
@@ -134,7 +120,7 @@ export function AidHistorySection({
                     {rec.aid_type}
                   </span>
                   <span className="font-mono font-bold text-slate-900">
-                    {formatAmount(rec.amount)}
+                    {formatCurrencyAmount(rec.amount, locale)}
                   </span>
                 </div>
                 {rec.description && (
@@ -143,7 +129,7 @@ export function AidHistorySection({
                   </p>
                 )}
                 <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-                  <span>{formatDate(rec.date)}</span>
+                  <span>{formatDate(rec.date, locale)}</span>
                   <span>
                     {t.aidRecords.givenByColumn}:{" "}
                     {rec.given_by_name || "—"}
@@ -173,7 +159,7 @@ export function AidHistorySection({
                 {records.map((rec) => (
                   <tr key={rec.id}>
                     <td className="whitespace-nowrap px-3.5 py-3 text-slate-700">
-                      {formatDate(rec.date)}
+                      {formatDate(rec.date, locale)}
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-3 font-medium text-emerald-800">
                       {rec.aid_type}
@@ -182,7 +168,7 @@ export function AidHistorySection({
                       {rec.description || "—"}
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-3 text-right font-mono font-semibold text-slate-900">
-                      {formatAmount(rec.amount)}
+                      {formatCurrencyAmount(rec.amount, locale)}
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-3 text-slate-600">
                       {rec.given_by_name || "—"}

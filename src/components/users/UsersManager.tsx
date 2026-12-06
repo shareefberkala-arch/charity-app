@@ -6,7 +6,7 @@ import {
   createTeamUserAction,
   toggleUserActiveAction,
 } from "@/app/(app)/users/actions";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { District, Profile } from "@/types/database";
 
 interface UsersManagerProps {
@@ -24,6 +24,7 @@ export function UsersManager({
   districts,
   leaders,
 }: UsersManagerProps) {
+  const { t } = useI18n();
   const [formRole, setFormRole] = useState<
     "team_leader" | "team_member" | null
   >(null);

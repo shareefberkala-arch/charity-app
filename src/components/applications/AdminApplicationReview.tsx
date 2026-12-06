@@ -19,7 +19,8 @@ import {
   reviewBeneficiaryAction,
 } from "@/app/(app)/applications/[id]/actions";
 import { StatusBadge } from "@/components/applications/StatusBadge";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { formatDate } from "@/lib/i18n";
 import type {
   Beneficiary,
   District,
@@ -51,6 +52,7 @@ export function AdminApplicationReview({
   possibleDuplicates = [],
 }: AdminApplicationReviewProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
 
   const [status, setStatus] = useState(beneficiary.status);
   const [idNumber, setIdNumber] = useState<string | null>(
@@ -298,8 +300,10 @@ export function AdminApplicationReview({
               <dt className="text-xs font-medium text-slate-500">
                 {t.applications.genderLabel}
               </dt>
-              <dd className="mt-0.5 text-sm capitalize text-slate-900">
-                {beneficiary.gender}
+              <dd className="mt-0.5 text-sm text-slate-900">
+                {t.applications.genders[
+                  beneficiary.gender as keyof typeof t.applications.genders
+                ] ?? beneficiary.gender}
               </dd>
             </div>
             <div>
@@ -307,7 +311,7 @@ export function AdminApplicationReview({
                 {t.applications.dobLabel}
               </dt>
               <dd className="mt-0.5 text-sm text-slate-900">
-                {beneficiary.date_of_birth}
+                {formatDate(beneficiary.date_of_birth, locale)}
               </dd>
             </div>
             <div>

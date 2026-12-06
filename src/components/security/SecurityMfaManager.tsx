@@ -11,8 +11,8 @@ import {
   Shield,
   ShieldOff,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { createClient } from "@/lib/supabase/client";
-import { t } from "@/lib/i18n";
 
 interface SecurityMfaManagerProps {
   isMandatoryMfa: boolean;
@@ -22,6 +22,7 @@ export function SecurityMfaManager({
   isMandatoryMfa,
 }: SecurityMfaManagerProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const [loading, setLoading] = useState(true);
   const [verifiedFactorId, setVerifiedFactorId] = useState<string | null>(null);
   const [enrollFactorId, setEnrollFactorId] = useState<string | null>(null);

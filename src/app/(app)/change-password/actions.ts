@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { securityConfig } from "@/lib/config/security";
-import { t } from "@/lib/i18n";
+import { getServerTranslations } from "@/lib/i18n/server";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 export interface ChangePasswordResult {
@@ -14,7 +14,10 @@ export async function changePasswordAction(input: {
   newPassword: string;
   confirmPassword: string;
 }): Promise<ChangePasswordResult> {
-  const supabase = await createClient();
+  const [supabase, { t }] = await Promise.all([
+    createClient(),
+    getServerTranslations(),
+  ]);
   const {
     data: { user },
   } = await supabase.auth.getUser();

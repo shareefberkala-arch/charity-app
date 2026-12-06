@@ -43,10 +43,16 @@ approve_beneficiary function. Never generate IDs in the frontend.
 
 ## Rules
 - Mobile-first, large touch targets, simple clean UI.
-- All UI strings in one translations file (English now, Malayalam later).
+- All UI strings must be translated across all supported dictionaries (`en`, `ml`, `kn`).
 - Photos/documents in a PRIVATE storage bucket `beneficiary-photos`, accessed with
   signed URLs.
 - No secrets in code. Use .env.local and provide .env.example. Add .env* to .gitignore.
 - Collect minimal personal data. Do not store Aadhaar numbers.
 - Work one phase at a time. Explain each file in one line. After each phase give run
   commands and a test checklist. Commit to git after each phase.
+
+## Language convention
+- Every new UI string must be added to all three translation dictionaries:
+  `src/lib/i18n/en.ts` (English, source of truth), `src/lib/i18n/ml.ts` (Malayalam),
+  and `src/lib/i18n/kn.ts` (Kannada). Keep technical tokens (ID, QR, PDF, OTP)
+  unchanged and ensure TypeScript checks pass across all three dictionaries.

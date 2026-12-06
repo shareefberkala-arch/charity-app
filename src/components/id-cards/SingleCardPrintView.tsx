@@ -8,7 +8,7 @@ import {
   IdCardFront,
   type CardRenderData,
 } from "@/components/id-cards/IdCardFace";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface SingleCardPrintViewProps {
   card: CardRenderData;
@@ -42,6 +42,7 @@ export function SingleCardPrintView({
   card,
   backHref,
 }: SingleCardPrintViewProps) {
+  const { t } = useI18n();
   const printAreaRef = useRef<HTMLDivElement | null>(null);
   const [imagesReady, setImagesReady] = useState(false);
 

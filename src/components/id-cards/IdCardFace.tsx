@@ -1,6 +1,8 @@
+"use client";
+
 import { User } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { orgConfig } from "@/lib/config/org";
-import { t } from "@/lib/i18n";
 
 export interface CardRenderData {
   id: string;
@@ -20,6 +22,7 @@ export function IdCardFront({
   card: CardRenderData;
   forSheet?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className={`box-border flex h-[54mm] w-[85.6mm] flex-col overflow-hidden bg-white text-slate-900 ${
@@ -40,8 +43,8 @@ export function IdCardFront({
           <p className="truncate text-[10pt] font-bold tracking-tight">
             {orgConfig.name}
           </p>
-          <p className="truncate text-[6.5pt] text-emerald-100">
-            {orgConfig.tagline}
+          <p className="truncate text-[6.5pt] leading-snug text-emerald-100">
+            {t.idCards.cardTagline}
           </p>
         </div>
       </div>
@@ -71,8 +74,8 @@ export function IdCardFront({
             </p>
           </div>
 
-          <div className="space-y-[0.7mm] text-[7pt] leading-tight text-slate-700">
-            <p className="truncate">
+          <div className="space-y-[0.5mm] text-[6.8pt] leading-snug text-slate-700">
+            <p className="break-words">
               <span className="font-semibold text-slate-500">
                 {t.idCards.districtLabel}:{" "}
               </span>
@@ -81,7 +84,7 @@ export function IdCardFront({
               </span>
             </p>
             {card.teamCode && (
-              <p className="truncate">
+              <p className="break-words">
                 <span className="font-semibold text-slate-500">
                   {t.idCards.teamCodeLabel}:{" "}
                 </span>
@@ -90,7 +93,7 @@ export function IdCardFront({
                 </span>
               </p>
             )}
-            <p className="truncate">
+            <p className="break-words">
               <span className="font-semibold text-slate-500">
                 {t.idCards.issuedLabel}:{" "}
               </span>
@@ -115,6 +118,7 @@ export function IdCardBack({
   card: CardRenderData;
   forSheet?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className={`box-border flex h-[54mm] w-[85.6mm] flex-col justify-between overflow-hidden bg-white p-[3.2mm] text-slate-900 ${
@@ -142,8 +146,8 @@ export function IdCardBack({
 
           <div className="pt-[2mm]">
             <div className="w-[34mm] border-t border-slate-400 pt-[0.8mm]">
-              <p className="text-[6.5pt] font-medium text-slate-600">
-                {orgConfig.signatureLabel}
+              <p className="text-[6.5pt] font-medium leading-snug text-slate-600">
+                {t.idCards.signatureLabel}
               </p>
             </div>
           </div>
@@ -154,7 +158,7 @@ export function IdCardBack({
             className="h-[24mm] w-[24mm] rounded-[1.2mm] border border-slate-200 bg-white p-[0.8mm] [&>svg]:h-full [&>svg]:w-full"
             dangerouslySetInnerHTML={{ __html: card.qrSvg }}
           />
-          <p className="mt-[0.8mm] text-[6.5pt] font-semibold uppercase tracking-wide text-slate-700">
+          <p className="mt-[0.8mm] max-w-[26mm] text-center text-[6pt] font-semibold leading-tight text-slate-700">
             {t.idCards.scanToVerify}
           </p>
         </div>

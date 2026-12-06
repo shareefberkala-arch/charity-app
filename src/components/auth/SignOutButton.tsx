@@ -2,10 +2,11 @@
 
 import { LogOut } from "lucide-react";
 import { clearSessionActivity } from "@/components/auth/SessionTimeoutGuard";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { createClient } from "@/lib/supabase/client";
 
 export function SignOutButton() {
+  const { t } = useI18n();
   async function handleSignOut() {
     clearSessionActivity();
     const supabase = createClient();

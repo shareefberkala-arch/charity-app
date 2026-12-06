@@ -1,4 +1,6 @@
-import { t } from "@/lib/i18n";
+"use client";
+
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { BeneficiaryStatus } from "@/types/database";
 
 const STATUS_STYLES: Record<BeneficiaryStatus, string> = {
@@ -10,12 +12,13 @@ const STATUS_STYLES: Record<BeneficiaryStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: BeneficiaryStatus }) {
+  const { t } = useI18n();
   const style = STATUS_STYLES[status] ?? STATUS_STYLES.draft;
   const label = t.applications.statuses[status] ?? status;
 
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${style}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-center text-xs font-semibold leading-snug ${style}`}
     >
       {label}
     </span>

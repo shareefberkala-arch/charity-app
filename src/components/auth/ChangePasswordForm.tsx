@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, KeyRound } from "lucide-react";
 import { changePasswordAction } from "@/app/(app)/change-password/actions";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface ChangePasswordFormProps {
   mustChangePassword: boolean;
@@ -14,6 +14,7 @@ export function ChangePasswordForm({
   mustChangePassword,
   nextHrefAfterChange,
 }: ChangePasswordFormProps) {
+  const { t } = useI18n();
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [saving, setSaving] = useState(false);

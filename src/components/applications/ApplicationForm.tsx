@@ -18,8 +18,9 @@ import {
 } from "lucide-react";
 import { approveBeneficiaryAction } from "@/app/(app)/applications/[id]/actions";
 import { StatusBadge } from "@/components/applications/StatusBadge";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { findDuplicateBeneficiaries } from "@/lib/applications/duplicates";
-import { t } from "@/lib/i18n";
+import type { Translations } from "@/lib/i18n";
 import { compressImageToJpeg } from "@/lib/image/compressImage";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -61,7 +62,10 @@ function formatLeaderLabel(leader: TeamLeaderOption): string {
   return suffix ? `${leader.full_name} (${suffix})` : leader.full_name;
 }
 
-function mapApplicationDbError(message?: string | null): string {
+function mapApplicationDbError(
+  message: string | null | undefined,
+  t: Translations
+): string {
   const msg = String(message ?? "").trim();
   const lower = msg.toLowerCase();
 
@@ -90,6 +94,9 @@ export function ApplicationForm({
   backHref = "/applications",
 }: ApplicationFormProps) {
   const router = useRouter();
+  const { t } = useI18n();
+  const mapDbError = (message?: string | null) =>
+    mapApplicationDbError(message, t);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const localObjectUrlRef = useRef<string | null>(null);
 
@@ -332,7 +339,7 @@ export function ApplicationForm({
           .single();
 
         if (insertError || !inserted?.id) {
-          setError(mapApplicationDbError(insertError?.message));
+          setError(mapDbError(insertError?.message));
           setSavingAction(null);
           return;
         }
@@ -354,7 +361,7 @@ export function ApplicationForm({
           .eq("id", currentId);
 
         if (updateError) {
-          setError(mapApplicationDbError(updateError.message));
+          setError(mapDbError(updateError.message));
           setSavingAction(null);
           return;
         }
@@ -389,7 +396,7 @@ export function ApplicationForm({
           .eq("id", currentId);
 
         if (pathUpdateError) {
-          setError(mapApplicationDbError(pathUpdateError.message));
+          setError(mapDbError(pathUpdateError.message));
           setSavingAction(null);
           return;
         }
@@ -408,7 +415,7 @@ export function ApplicationForm({
           .eq("id", currentId);
 
         if (submitError) {
-          setError(mapApplicationDbError(submitError.message));
+          setError(mapDbError(submitError.message));
           setSavingAction(null);
           return;
         }
@@ -419,7 +426,7 @@ export function ApplicationForm({
         if (!approveRes.ok) {
           setApprovalFailedInfo({
             id: currentId,
-            reason: mapApplicationDbError(approveRes.error),
+            reason: mapDbError(approveRes.error),
           });
           setSavingAction(null);
           router.refresh();

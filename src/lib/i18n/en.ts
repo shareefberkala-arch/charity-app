@@ -383,6 +383,8 @@ export const en = {
     frontLabel: "Front",
     backLabel: "Back",
     scanToVerify: "Scan to verify",
+    cardTagline: "Beneficiary Assistance Program",
+    signatureLabel: "Authorized Signatory",
     issuedLabel: "Issued",
     districtLabel: "District",
     teamCodeLabel: "Team",
@@ -473,6 +475,28 @@ export const en = {
     liveConnected: "Live",
     pollingFallback: "Auto-refresh (30s)",
     defaultTitle: "Application Update",
+    patterns: {
+      newApplicationPrefix: "New application:",
+      statusApproved: "Application approved:",
+      statusRejected: "Application rejected:",
+      statusReturned: "Application returned:",
+    },
+  },
+  language: {
+    label: "Language",
+    en: "EN",
+    ml: "മലയാളം",
+    kn: "ಕನ್ನಡ",
+  },
+  errors: {
+    notFoundTitle: "Page not found",
+    notFoundBody:
+      "The page you are looking for does not exist or has been moved.",
+    backHome: "Go to Dashboard",
+    errorTitle: "Something went wrong",
+    errorBody:
+      "An unexpected error occurred while loading this page. Please try again.",
+    retryButton: "Try Again",
   },
   passwordChange: {
     title: "Change Password",
@@ -527,4 +551,12 @@ export const en = {
   },
 } as const;
 
-export type Translations = typeof en;
+type WidenLiterals<T> = T extends string
+  ? string
+  : T extends readonly string[]
+    ? readonly string[]
+    : T extends Record<string, unknown>
+      ? { readonly [K in keyof T]: WidenLiterals<T[K]> }
+      : T;
+
+export type Translations = WidenLiterals<typeof en>;

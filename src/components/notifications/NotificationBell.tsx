@@ -4,7 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import {
+  formatDate,
+  translateNotificationText,
+  type Locale,
+  type Translations,
+} from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem } from "@/types/database";
 
@@ -13,7 +19,11 @@ interface NotificationBellProps {
   initialNotifications: NotificationItem[];
 }
 
-function formatRelativeTime(isoString: string): string {
+function formatRelativeTime(
+  isoString: string,
+  t: Translations,
+  locale: Locale
+): string {
   const timestamp = Date.parse(isoString);
   if (Number.isNaN(timestamp)) return "";
   const diffSeconds = Math.floor((Date.now() - timestamp) / 1000);
@@ -24,7 +34,7 @@ function formatRelativeTime(isoString: string): string {
   if (diffHours < 24) return `${diffHours}h`;
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays < 7) return `${diffDays}d`;
-  return new Date(timestamp).toLocaleDateString();
+  return formatDate(new Date(timestamp), locale);
 }
 
 export function NotificationBell({
@@ -32,6 +42,7 @@ export function NotificationBell({
   initialNotifications,
 }: NotificationBellProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(initialNotifications);
@@ -233,15 +244,16 @@ export function NotificationBell({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <p className="truncate text-sm font-semibold text-slate-900">
-                        {item.title || t.notifications.defaultTitle}
+                        {translateNotificationText(item.title, t) ||
+                          t.notifications.defaultTitle}
                       </p>
                       <span className="shrink-0 text-[11px] text-slate-400">
-                        {formatRelativeTime(item.created_at)}
+                        {formatRelativeTime(item.created_at, t, locale)}
                       </span>
                     </div>
                     {item.message && (
                       <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
-                        {item.message}
+                        {translateNotificationText(item.message, t)}
                       </p>
                     )}
                   </div>

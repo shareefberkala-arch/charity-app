@@ -9,7 +9,7 @@ import {
   type FilterTeamOption,
 } from "@/lib/applications/filters";
 import { requireRole } from "@/lib/auth/session";
-import { t } from "@/lib/i18n";
+import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Beneficiary, District, Profile } from "@/types/database";
 
@@ -18,9 +18,10 @@ export default async function ApprovedIdCardsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [, rawParams] = await Promise.all([
+  const [, rawParams, { t }] = await Promise.all([
     requireRole(["super_admin"]),
     searchParams,
+    getServerTranslations(),
   ]);
 
   const filters = parseBeneficiaryFilters(rawParams, {

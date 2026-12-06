@@ -3,18 +3,22 @@
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { markSessionActivity } from "@/components/auth/SessionTimeoutGuard";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { isMfaMandatoryForRole } from "@/lib/config/security";
-import { t } from "@/lib/i18n";
+import type { Translations } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 
 interface LoginFormProps {
   notice?: "disabled" | "timeout" | null;
 }
 
-function mapLoginError(error: {
-  status?: number;
-  message?: string;
-} | null): string {
+function mapLoginError(
+  error: {
+    status?: number;
+    message?: string;
+  } | null,
+  t: Translations
+): string {
   const msg = String(error?.message ?? "").toLowerCase();
   if (
     error?.status === 429 ||
@@ -29,6 +33,7 @@ function mapLoginError(error: {
 }
 
 export function LoginForm({ notice = null }: LoginFormProps) {
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +53,7 @@ export function LoginForm({ notice = null }: LoginFormProps) {
         });
 
       if (signInError || !data.user) {
-        setError(mapLoginError(signInError));
+        setError(mapLoginError(signInError, t));
         setLoading(false);
         return;
       }

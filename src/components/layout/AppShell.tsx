@@ -20,8 +20,9 @@ import {
   clearSessionActivity,
   SessionTimeoutGuard,
 } from "@/components/auth/SessionTimeoutGuard";
+import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { t } from "@/lib/i18n";
 import { getNavItemsForRole, type NavIconName } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem, Profile } from "@/types/database";
@@ -65,9 +66,10 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const { t } = useI18n();
   const [signingOut, setSigningOut] = useState(false);
 
-  const navItems = requiresGate ? [] : getNavItemsForRole(profile.role);
+  const navItems = requiresGate ? [] : getNavItemsForRole(profile.role, t);
 
   const isRouteActive = (href: string) => {
     if (href === "/applications") {
@@ -118,7 +120,7 @@ export function AppShell({
                 }`}
               >
                 <NavIcon name={item.icon} className="h-5 w-5 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span className="leading-snug">{item.label}</span>
               </Link>
             );
           })}
@@ -188,7 +190,8 @@ export function AppShell({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
             {!requiresGate && (
               <NotificationBell
                 userId={String(profile.id)}
@@ -199,8 +202,8 @@ export function AppShell({
         </header>
 
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:hidden print:hidden">
-          <div className="flex min-w-0 items-center gap-2">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white px-2.5 sm:px-4 md:hidden print:hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
               <ShieldCheck className="h-4 w-4" />
             </div>
@@ -214,7 +217,8 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5">
+            <LanguageSwitcher variant="compact" className="mr-0.5" />
             {!requiresGate && (
               <NotificationBell
                 userId={String(profile.id)}
@@ -224,7 +228,7 @@ export function AppShell({
             <Link
               href="/change-password"
               aria-label={t.nav.changePassword}
-              className={`flex h-11 w-11 items-center justify-center rounded-xl transition ${
+              className={`flex h-10 w-9 items-center justify-center rounded-xl transition sm:h-11 sm:w-11 ${
                 pathname === "/change-password"
                   ? "bg-emerald-50 text-emerald-700"
                   : "text-slate-600 hover:bg-slate-100"
@@ -235,7 +239,7 @@ export function AppShell({
             <Link
               href="/security"
               aria-label={t.nav.security}
-              className={`flex h-11 w-11 items-center justify-center rounded-xl transition ${
+              className={`flex h-10 w-9 items-center justify-center rounded-xl transition sm:h-11 sm:w-11 ${
                 pathname === "/security"
                   ? "bg-emerald-50 text-emerald-700"
                   : "text-slate-600 hover:bg-slate-100"
@@ -248,7 +252,7 @@ export function AppShell({
               onClick={handleSignOut}
               disabled={signingOut}
               aria-label={t.nav.logout}
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
+              className="flex h-10 w-9 items-center justify-center rounded-xl text-slate-600 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-60 sm:h-11 sm:w-11"
             >
               <LogOut className="h-5 w-5" />
             </button>
@@ -273,12 +277,12 @@ export function AppShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex min-h-14 min-w-[72px] flex-1 flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-[11px] font-medium transition ${
+                  className={`flex min-h-14 min-w-[76px] flex-1 flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-center text-[11px] font-medium leading-tight transition ${
                     active ? "text-emerald-700" : "text-slate-600"
                   }`}
                 >
                   <NavIcon name={item.icon} className="h-5 w-5 shrink-0" />
-                  <span className="max-w-full truncate">{item.label}</span>
+                  <span className="max-w-full break-words">{item.label}</span>
                 </Link>
               );
             })}

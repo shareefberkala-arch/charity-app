@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { securityConfig } from "@/lib/config/security";
-import { t } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 
 export const LAST_ACTIVITY_STORAGE_KEY = "charity_care_last_activity";
@@ -30,6 +30,7 @@ export function clearSessionActivity() {
 }
 
 export function SessionTimeoutGuard() {
+  const { t } = useI18n();
   const [showWarning, setShowWarning] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(120);
   const signingOutRef = useRef(false);

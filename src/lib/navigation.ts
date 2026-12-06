@@ -1,5 +1,5 @@
 import type { UserRole } from "@/types/database";
-import { t } from "@/lib/i18n";
+import type { Translations } from "@/lib/i18n";
 
 export type NavIconName =
   | "dashboard"
@@ -16,7 +16,10 @@ export interface NavItem {
   icon: NavIconName;
 }
 
-export function getNavItemsForRole(role: UserRole): NavItem[] {
+export function getNavItemsForRole(
+  role: UserRole,
+  t: Translations
+): NavItem[] {
   switch (role) {
     case "super_admin":
       return [

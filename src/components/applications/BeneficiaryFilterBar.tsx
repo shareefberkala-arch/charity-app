@@ -9,7 +9,7 @@ import {
   type BeneficiarySortOption,
   type FilterTeamOption,
 } from "@/lib/applications/filters";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { BeneficiaryStatus, District, UserRole } from "@/types/database";
 
 interface BeneficiaryFilterBarProps {
@@ -45,6 +45,7 @@ export function BeneficiaryFilterBar({
   includeIdSort = false,
 }: BeneficiaryFilterBarProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const [searchInput, setSearchInput] = useState(filters.q);
   const [fromDate, setFromDate] = useState(filters.from);
   const [toDate, setToDate] = useState(filters.to);

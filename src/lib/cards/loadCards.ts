@@ -1,19 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CardRenderData } from "@/components/id-cards/IdCardFace";
 import { buildVerifyUrl, generateQrSvg } from "@/lib/cards/qr";
-import { t } from "@/lib/i18n";
+import { formatDate, type Locale } from "@/lib/i18n";
+import { getServerTranslations } from "@/lib/i18n/server";
 import type { Beneficiary, District } from "@/types/database";
 
-function formatIssueDate(beneficiary: Beneficiary): string {
+function formatIssueDate(beneficiary: Beneficiary, locale: Locale): string {
   const raw =
     beneficiary.approved_at ??
     beneficiary.updated_at ??
     beneficiary.created_at ??
     null;
   if (!raw) return "—";
-  const parsed = Date.parse(raw);
-  if (Number.isNaN(parsed)) return "—";
-  return new Date(parsed).toLocaleDateString();
+  return formatDate(raw, locale);
 }
 
 export async function buildCardRenderList(
@@ -21,6 +20,8 @@ export async function buildCardRenderList(
   beneficiaries: Beneficiary[]
 ): Promise<CardRenderData[]> {
   if (beneficiaries.length === 0) return [];
+
+  const { locale, t } = await getServerTranslations();
 
   const districtIds = Array.from(
     new Set(
@@ -116,7 +117,7 @@ export async function buildCardRenderList(
         ? `${dist.name} (${dist.code})`
         : t.dashboard.notAssigned,
       teamCode,
-      issueDate: formatIssueDate(b),
+      issueDate: formatIssueDate(b, locale),
       signedPhotoUrl: b.photo_path
         ? signedUrlMap.get(b.photo_path) ?? null
         : null,

@@ -2,14 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { t } from "@/lib/i18n";
+import { type Translations } from "@/lib/i18n";
+import { getServerTranslations } from "@/lib/i18n/server";
 
 export interface ActionResult {
   ok: boolean;
   error?: string;
 }
 
-async function assertSuperAdmin() {
+async function assertSuperAdmin(t: Translations) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -36,7 +37,8 @@ export async function createDistrictAction(
   name: string,
   code: string
 ): Promise<ActionResult> {
-  const { supabase, error: authError } = await assertSuperAdmin();
+  const { t } = await getServerTranslations();
+  const { supabase, error: authError } = await assertSuperAdmin(t);
   if (authError) return { ok: false, error: authError };
 
   const cleanName = name.trim();
@@ -67,7 +69,8 @@ export async function updateDistrictAction(
   name: string,
   code: string
 ): Promise<ActionResult> {
-  const { supabase, error: authError } = await assertSuperAdmin();
+  const { t } = await getServerTranslations();
+  const { supabase, error: authError } = await assertSuperAdmin(t);
   if (authError) return { ok: false, error: authError };
 
   const rawId = String(id ?? "").trim();

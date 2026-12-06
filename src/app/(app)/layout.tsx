@@ -2,7 +2,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { getAuthSession, getCurrentUserProfile } from "@/lib/auth/session";
 import { isMfaMandatoryForRole } from "@/lib/config/security";
-import { t } from "@/lib/i18n";
+import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type { NotificationItem } from "@/types/database";
 
@@ -17,7 +17,7 @@ export default async function AppLayout({
   const { userId } = await getAuthSession();
   const supabase = await createClient();
 
-  const [{ profile, aal, mustChangePassword }, notificationsResult] =
+  const [{ profile, aal, mustChangePassword }, notificationsResult, { t }] =
     await Promise.all([
       getCurrentUserProfile(),
       supabase
@@ -26,6 +26,7 @@ export default async function AppLayout({
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(25),
+      getServerTranslations(),
     ]);
 
   if (!profile) {

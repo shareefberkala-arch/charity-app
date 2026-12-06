@@ -13,7 +13,7 @@ import {
   type FilterTeamOption,
 } from "@/lib/applications/filters";
 import { getCurrentUserProfile } from "@/lib/auth/session";
-import { t } from "@/lib/i18n";
+import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Beneficiary, District, Profile } from "@/types/database";
 
@@ -25,9 +25,10 @@ export default async function ApplicationsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [auth, rawParams] = await Promise.all([
+  const [auth, rawParams, { t }] = await Promise.all([
     getCurrentUserProfile(),
     searchParams,
+    getServerTranslations(),
   ]);
   const { profile } = auth;
   if (!profile) return null;
