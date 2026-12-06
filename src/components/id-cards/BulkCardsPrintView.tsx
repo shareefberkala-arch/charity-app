@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowLeft, Printer } from "lucide-react";
 import {
+  CardCutGuide,
   IdCardBack,
   IdCardFront,
+  waitForImagesAndFonts,
   type CardRenderData,
 } from "@/components/id-cards/IdCardFace";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { formatNumber } from "@/lib/i18n";
 
 interface BulkCardsPrintViewProps {
   cards: CardRenderData[];
@@ -17,47 +20,11 @@ interface BulkCardsPrintViewProps {
 
 const CARDS_PER_SHEET = 8; // 2 columns x 4 rows per A4 sheet
 
-async function waitForImagesAndFonts(container: HTMLElement | null) {
-  if (!container) return;
-
-  const imgs = Array.from(container.querySelectorAll("img"));
-  await Promise.all(
-    imgs.map((img) => {
-      if (img.complete) return Promise.resolve();
-      return new Promise<void>((resolve) => {
-        img.addEventListener("load", () => resolve(), { once: true });
-        img.addEventListener("error", () => resolve(), { once: true });
-      });
-    })
-  );
-
-  if (typeof document !== "undefined" && "fonts" in document) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // Ignore font readiness errors.
-    }
-  }
-}
-
-function CutMarkCell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="relative inline-block p-[1.5mm]">
-      {/* Thin corner cut marks */}
-      <span className="pointer-events-none absolute left-0 top-0 h-[2.5mm] w-[2.5mm] border-l border-t border-slate-500" />
-      <span className="pointer-events-none absolute right-0 top-0 h-[2.5mm] w-[2.5mm] border-r border-t border-slate-500" />
-      <span className="pointer-events-none absolute bottom-0 left-0 h-[2.5mm] w-[2.5mm] border-b border-l border-slate-500" />
-      <span className="pointer-events-none absolute bottom-0 right-0 h-[2.5mm] w-[2.5mm] border-b border-r border-slate-500" />
-      {children}
-    </div>
-  );
-}
-
 export function BulkCardsPrintView({
   cards,
   wasTruncated,
 }: BulkCardsPrintViewProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const printAreaRef = useRef<HTMLDivElement | null>(null);
   const [imagesReady, setImagesReady] = useState(false);
 
@@ -147,7 +114,7 @@ export function BulkCardsPrintView({
               {t.idCards.bulkPrintTitle}
             </h1>
             <p className="text-xs text-slate-500">
-              {t.idCards.bulkPrintSubtitle} ({cards.length}{" "}
+              {t.idCards.bulkPrintSubtitle} ({formatNumber(cards.length, locale)}{" "}
               {t.idCards.selectedCount})
             </p>
           </div>
@@ -184,13 +151,14 @@ export function BulkCardsPrintView({
               {/* Front A4 Sheet */}
               <section className="a4-sheet mx-auto w-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 print:hidden">
-                  {t.idCards.sheetFrontTitle} #{sheet.sheetIndex}
+                  {t.idCards.sheetFrontTitle} #
+                  {formatNumber(sheet.sheetIndex, locale)}
                 </p>
                 <div className="grid grid-cols-2 gap-[4mm]">
                   {sheet.frontCards.map((card) => (
-                    <CutMarkCell key={card.id}>
+                    <CardCutGuide key={card.id}>
                       <IdCardFront card={card} forSheet />
-                    </CutMarkCell>
+                    </CardCutGuide>
                   ))}
                 </div>
               </section>
@@ -198,14 +166,15 @@ export function BulkCardsPrintView({
               {/* Back A4 Sheet (mirrored columns for duplex printing) */}
               <section className="a4-sheet mx-auto w-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 print:hidden">
-                  {t.idCards.sheetBackTitle} #{sheet.sheetIndex}
+                  {t.idCards.sheetBackTitle} #
+                  {formatNumber(sheet.sheetIndex, locale)}
                 </p>
                 <div className="grid grid-cols-2 gap-[4mm]">
                   {sheet.backSlots.map((card, idx) =>
                     card ? (
-                      <CutMarkCell key={card.id}>
+                      <CardCutGuide key={card.id}>
                         <IdCardBack card={card} forSheet />
-                      </CutMarkCell>
+                      </CardCutGuide>
                     ) : (
                       <div
                         key={`empty-${idx}`}

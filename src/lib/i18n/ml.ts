@@ -2,7 +2,6 @@ import type { Translations } from "./en";
 
 export const ml: Translations = {
   app: {
-    name: "ചാരിറ്റി കെയർ",
     tagline: "ഗുണഭോക്തൃ, സഹായ വിതരണ സംവിധാനം",
     loading: "ലോഡ് ചെയ്യുന്നു...",
     save: "സേവ് ചെയ്യുക",
@@ -414,14 +413,12 @@ export const ml: Translations = {
     noCardsSelected: "പ്രിന്റ് ചെയ്യാൻ കുറഞ്ഞത് ഒരു കാർഡെങ്കിലും തിരഞ്ഞെടുക്കുക.",
     backToCards: "അംഗീകരിച്ച ID കാർഡുകളിലേക്ക് മടങ്ങുക",
     cardTitle: "ഗുണഭോക്തൃ ID കാർഡ്",
-    cardSubtitle: "സാധാരണ CR80 വലുപ്പം (85.6 × 54 mm) — മുൻവശവും പിൻവശവും",
+    cardSubtitle: "സാധാരണ CR80 വലുപ്പം (85.6 × 54 mm) — A4 പേജിൽ അടുത്തടുത്ത് പ്രിന്റ്",
     printSavePdfButton: "പ്രിന്റ് / PDF ആയി സേവ് ചെയ്യുക",
     waitingForImages: "ചിത്രങ്ങൾ ലോഡ് ചെയ്യുന്നു...",
     frontLabel: "മുൻവശം",
     backLabel: "പിൻവശം",
     scanToVerify: "പരിശോധിക്കാൻ സ്കാൻ ചെയ്യുക",
-    cardTagline: "ഗുണഭോക്തൃ സഹായ പദ്ധതി",
-    signatureLabel: "അധികാരപ്പെട്ട ഒപ്പ്",
     issuedLabel: "നൽകിയ തീയതി",
     districtLabel: "ജില്ല",
     divisionLabel: "ഡിവിഷൻ",
@@ -429,6 +426,11 @@ export const ml: Translations = {
     aidTypeLabel: "സഹായ തരം",
     teamCodeLabel: "ടീം",
     idNoLabel: "ID നമ്പർ",
+    addressLabel: "വിലാസം",
+    phoneLabel: "ഫോൺ",
+    emailLabel: "ഇമെയിൽ",
+    websiteLabel: "വെബ്‌സൈറ്റ്",
+    regNoLabel: "രജി. നമ്പർ",
     notApprovedTitle: "ID കാർഡ് ലഭ്യമല്ല",
     notApprovedBody:
       "അംഗീകരിച്ച അപേക്ഷകൾക്ക് മാത്രമേ ID കാർഡ് ലഭ്യമാകൂ. അപേക്ഷ അംഗീകരിക്കുന്നത് വരെ കാത്തിരിക്കുക.",

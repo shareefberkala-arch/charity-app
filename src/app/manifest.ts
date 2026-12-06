@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { ORGANIZATION } from "@/config/organization";
 import { en } from "@/lib/i18n/en";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: en.app.name,
-    short_name: en.app.name,
-    description: en.app.tagline,
+    name: ORGANIZATION.name,
+    short_name: ORGANIZATION.name,
+    description: ORGANIZATION.tagline?.trim() || en.app.tagline,
     start_url: "/",
     display: "standalone",
     background_color: "#f8fafc",

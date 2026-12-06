@@ -14,7 +14,6 @@ import {
   MapPin,
   ScrollText,
   Shield,
-  ShieldCheck,
   Tags,
   Users,
 } from "lucide-react";
@@ -22,9 +21,11 @@ import {
   clearSessionActivity,
   SessionTimeoutGuard,
 } from "@/components/auth/SessionTimeoutGuard";
+import { OrgLogo } from "@/components/common/OrgLogo";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { getOrganizationName } from "@/config/organization";
 import { getNavItemsForRole, type NavIconName } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem, Profile } from "@/types/database";
@@ -72,7 +73,8 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const orgName = getOrganizationName(locale);
   const [signingOut, setSigningOut] = useState(false);
 
   const navItems = requiresGate ? [] : getNavItemsForRole(profile.role, t);
@@ -99,12 +101,10 @@ export function AppShell({
       {/* Desktop Sidebar */}
       <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-r md:border-slate-200 md:bg-white print:hidden">
         <div className="flex h-16 items-center gap-2.5 border-b border-slate-200 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
+          <OrgLogo sizeClass="h-9 w-9" iconClass="h-5 w-5" roundedClass="rounded-lg" />
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-slate-900">
-              {t.app.name}
+              {orgName}
             </p>
             <p className="truncate text-xs text-slate-500">
               {t.roles[profile.role]}
@@ -210,12 +210,10 @@ export function AppShell({
         {/* Mobile Top Bar */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white px-2.5 sm:px-4 md:hidden print:hidden">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
+            <OrgLogo sizeClass="h-8 w-8" iconClass="h-4 w-4" roundedClass="rounded-lg" />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-slate-900">
-                {t.app.name}
+                {orgName}
               </p>
               <p className="truncate text-[11px] text-slate-500">
                 {profile.full_name} · {t.roles[profile.role]}

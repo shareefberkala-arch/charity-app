@@ -12,6 +12,7 @@ import {
   ShieldOff,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { ORGANIZATION } from "@/config/organization";
 import { createClient } from "@/lib/supabase/client";
 
 interface SecurityMfaManagerProps {
@@ -72,7 +73,7 @@ export function SecurityMfaManager({
 
       const { data, error: enrollError } = await supabase.auth.mfa.enroll({
         factorType: "totp",
-        friendlyName: "Charity Care Authenticator",
+        friendlyName: `${ORGANIZATION.name} Authenticator`,
       });
 
       if (enrollError || !data) {

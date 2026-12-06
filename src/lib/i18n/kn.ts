@@ -2,7 +2,6 @@ import type { Translations } from "./en";
 
 export const kn: Translations = {
   app: {
-    name: "ಚಾರಿಟಿ ಕೇರ್",
     tagline: "ಫಲಾನುಭವಿ ಮತ್ತು ನೆರವು ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ",
     loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
     save: "ಸೇವ್ ಮಾಡಿ",
@@ -414,14 +413,12 @@ export const kn: Translations = {
     noCardsSelected: "ಪ್ರಿಂಟ್ ಮಾಡಲು ಕನಿಷ್ಠ ಒಂದು ಕಾರ್ಡ್ ಆದರೂ ಆಯ್ಕೆಮಾಡಿ.",
     backToCards: "ಅನುಮೋದಿತ ID ಕಾರ್ಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ",
     cardTitle: "ಫಲಾನುಭವಿ ID ಕಾರ್ಡ್",
-    cardSubtitle: "ಪ್ರಮಾಣಿತ CR80 ಗಾತ್ರ (85.6 × 54 mm) — ಮುಂಭಾಗ ಮತ್ತು ಹಿಂಭಾಗ",
+    cardSubtitle: "ಪ್ರಮಾಣಿತ CR80 ಗಾತ್ರ (85.6 × 54 mm) — A4 ಪುಟದಲ್ಲಿ ಅಕ್ಕಪಕ್ಕದ ಪ್ರಿಂಟ್",
     printSavePdfButton: "ಪ್ರಿಂಟ್ / PDF ಆಗಿ ಸೇವ್ ಮಾಡಿ",
     waitingForImages: "ಚಿತ್ರಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ...",
     frontLabel: "ಮುಂಭಾಗ",
     backLabel: "ಹಿಂಭಾಗ",
     scanToVerify: "ಪರಿಶೀಲಿಸಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ",
-    cardTagline: "ಫಲಾನುಭವಿ ನೆರವು ಯೋಜನೆ",
-    signatureLabel: "ಅಧಿಕೃತ ಸಹಿ",
     issuedLabel: "ನೀಡಿದ ದಿನಾಂಕ",
     districtLabel: "ಜಿಲ್ಲೆ",
     divisionLabel: "ಡಿವಿಷನ್",
@@ -429,6 +426,11 @@ export const kn: Translations = {
     aidTypeLabel: "ನೆರವಿನ ವಿಧ",
     teamCodeLabel: "ತಂಡ",
     idNoLabel: "ID ಸಂಖ್ಯೆ",
+    addressLabel: "ವಿಳಾಸ",
+    phoneLabel: "ಫೋನ್",
+    emailLabel: "ಇമെയിൽ",
+    websiteLabel: "ವೆಬ್‌ಸೈಟ್",
+    regNoLabel: "ನೋಂದಣಿ ಸಂಖ್ಯೆ",
     notApprovedTitle: "ID ಕಾರ್ಡ್ ಲಭ್ಯವಿಲ್ಲ",
     notApprovedBody:
       "ಅನುಮೋದಿತ ಅರ್ಜಿಗಳಿಗೆ ಮಾತ್ರ ID ಕಾರ್ಡ್ ನೀಡಲಾಗುತ್ತದೆ. ಈ ಅರ್ಜಿ ಅನುಮೋದನೆಯಾಗುವವರೆಗೆ ಕಾಯಿರಿ.",

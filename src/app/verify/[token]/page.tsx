@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { unstable_noStore as noStore } from "next/cache";
 import { CheckCircle2, ShieldCheck, XCircle } from "lucide-react";
+import { OrgLogo } from "@/components/common/OrgLogo";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
-import { orgConfig } from "@/lib/config/org";
+import { getOrganizationName } from "@/config/organization";
 import { formatDate } from "@/lib/i18n";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { createAnonClient } from "@/lib/supabase/anon";
@@ -12,9 +13,9 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getServerTranslations();
+  const { locale, t } = await getServerTranslations();
   return {
-    title: `${t.verify.pageTitle} · ${orgConfig.name}`,
+    title: `${t.verify.pageTitle} · ${getOrganizationName(locale)}`,
     robots: {
       index: false,
       follow: false,
@@ -64,15 +65,10 @@ export default async function VerifyIdCardPage({
       </div>
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
         <div className="mb-5 flex items-center gap-3 border-b border-slate-100 pb-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={orgConfig.logoPath}
-            alt={orgConfig.name}
-            className="h-10 w-10 rounded-xl object-contain"
-          />
+          <OrgLogo sizeClass="h-10 w-10" iconClass="h-5 w-5" roundedClass="rounded-xl" />
           <div>
             <p className="text-base font-bold text-slate-900">
-              {orgConfig.name}
+              {getOrganizationName(locale)}
             </p>
             <p className="text-xs text-slate-500">{t.verify.pageTitle}</p>
           </div>
@@ -134,7 +130,7 @@ export default async function VerifyIdCardPage({
 
             <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              {orgConfig.name}
+              {getOrganizationName(locale)}
             </p>
           </div>
         ) : (

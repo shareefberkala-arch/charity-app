@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ShieldCheck } from "lucide-react";
 import { markSessionActivity } from "@/components/auth/SessionTimeoutGuard";
+import { OrgLogo } from "@/components/common/OrgLogo";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { getOrganizationName } from "@/config/organization";
 import { isMfaMandatoryForRole } from "@/lib/config/security";
 import type { Translations } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
@@ -33,7 +34,8 @@ function mapLoginError(
 }
 
 export function LoginForm({ notice = null }: LoginFormProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const orgName = getOrganizationName(locale);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -108,10 +110,10 @@ export function LoginForm({ notice = null }: LoginFormProps) {
   return (
     <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
       <div className="mb-6 flex flex-col items-center text-center">
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-600 text-white">
-          <ShieldCheck className="h-6 w-6" />
+        <div className="mb-3">
+          <OrgLogo sizeClass="h-12 w-12" iconClass="h-6 w-6" roundedClass="rounded-xl" />
         </div>
-        <h1 className="text-xl font-bold text-slate-900">{t.app.name}</h1>
+        <h1 className="text-xl font-bold text-slate-900">{orgName}</h1>
         <p className="mt-1 text-sm text-slate-600">{t.auth.loginTitle}</p>
       </div>
 

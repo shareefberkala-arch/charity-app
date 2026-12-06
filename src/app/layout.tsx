@@ -5,6 +5,7 @@ import {
   Noto_Sans_Malayalam,
 } from "next/font/google";
 import { I18nProvider } from "@/components/i18n/I18nProvider";
+import { ORGANIZATION, getOrganizationName } from "@/config/organization";
 import { getServerLocale, getServerTranslations } from "@/lib/i18n/server";
 import "./globals.css";
 
@@ -30,10 +31,12 @@ const notoSansKannada = Noto_Sans_Kannada({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getServerTranslations();
+  const { locale, t } = await getServerTranslations();
+  const orgName = getOrganizationName(locale);
+  const tagline = ORGANIZATION.tagline?.trim() || t.app.tagline;
   return {
-    title: t.app.name,
-    description: t.app.tagline,
+    title: orgName,
+    description: tagline,
     manifest: "/manifest.webmanifest",
     icons: {
       icon: [
@@ -51,7 +54,7 @@ export async function generateMetadata(): Promise<Metadata> {
     appleWebApp: {
       capable: true,
       statusBarStyle: "default",
-      title: t.app.name,
+      title: orgName,
     },
   };
 }
