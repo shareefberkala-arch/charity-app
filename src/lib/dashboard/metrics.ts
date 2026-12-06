@@ -1,4 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { parsePositiveInt } from "@/lib/applications/filters";
+import {
+  buildAidTypeLabelMap,
+  loadAidTypes,
+  loadDivisions,
+  resolveAidTypeLabel,
+} from "@/lib/applications/lookups";
 import { DEFAULT_LOCALE, getIntlLocale, type Locale } from "@/lib/i18n";
 import type { BeneficiaryStatus, District, UserRole } from "@/types/database";
 
@@ -18,6 +25,13 @@ export interface DistrictMetric {
   count: number;
 }
 
+export interface DivisionMetric {
+  id: number;
+  name: string;
+  districtCode: string;
+  count: number;
+}
+
 export interface MonthlyTrendPoint {
   key: string;
   label: string;
@@ -33,6 +47,7 @@ export interface AidTypeMetric {
 export interface DashboardMetrics {
   statusCounts: StatusCounts;
   districtMetrics: DistrictMetric[];
+  divisionMetrics: DivisionMetric[];
   monthlyTrend: MonthlyTrendPoint[];
   aidTypeMetrics: AidTypeMetric[];
 }
@@ -89,6 +104,34 @@ function getLast12Months(locale: Locale = DEFAULT_LOCALE): Array<{
   return buckets;
 }
 
+async function fetchBeneficiaryBreakdownRows(
+  supabase: SupabaseClient
+): Promise<Array<{ division_id: number | null; aid_type: string | null }>> {
+  const rows: Array<{ division_id: number | null; aid_type: string | null }> =
+    [];
+  const CHUNK = 1000;
+
+  for (let offset = 0; offset < 25000; offset += CHUNK) {
+    const { data, error } = await supabase
+      .from("beneficiaries")
+      .select("division_id, aid_type")
+      .range(offset, offset + CHUNK - 1);
+
+    if (error || !data || data.length === 0) break;
+
+    for (const row of data) {
+      rows.push({
+        division_id: row.division_id != null ? Number(row.division_id) : null,
+        aid_type: row.aid_type != null ? String(row.aid_type) : null,
+      });
+    }
+
+    if (data.length < CHUNK) break;
+  }
+
+  return rows;
+}
+
 export async function loadDashboardMetrics(
   supabase: SupabaseClient,
   role: UserRole,
@@ -114,6 +157,7 @@ export async function loadDashboardMetrics(
     return {
       statusCounts: { ...countsMap, total },
       districtMetrics: [],
+      divisionMetrics: [],
       monthlyTrend: [],
       aidTypeMetrics: [],
     };
@@ -121,39 +165,47 @@ export async function loadDashboardMetrics(
 
   const months = getLast12Months(locale);
 
-  const [statusEntries, districtsRes, aidTypeRows, trendEntries] =
-    await Promise.all([
-      Promise.all(statusPromises),
-      supabase
-        .from("districts")
-        .select("id, name, code")
-        .order("name", { ascending: true }),
-      supabase.from("beneficiaries").select("aid_type").limit(5000),
-      Promise.all(
-        months.map(async (bucket) => {
-          const [subRes, appRes] = await Promise.all([
-            supabase
-              .from("beneficiaries")
-              .select("id", { count: "exact", head: true })
-              .in("status", SUBMITTED_PIPELINE_STATUSES)
-              .gte("created_at", bucket.startIso)
-              .lt("created_at", bucket.endIso),
-            supabase
-              .from("beneficiaries")
-              .select("id", { count: "exact", head: true })
-              .eq("status", "approved")
-              .gte("created_at", bucket.startIso)
-              .lt("created_at", bucket.endIso),
-          ]);
-          return {
-            key: bucket.key,
-            label: bucket.label,
-            submitted: subRes.count ?? 0,
-            approved: appRes.count ?? 0,
-          };
-        })
-      ),
-    ]);
+  const [
+    statusEntries,
+    districtsRes,
+    divisionsList,
+    aidTypesMaster,
+    breakdownRows,
+    trendEntries,
+  ] = await Promise.all([
+    Promise.all(statusPromises),
+    supabase
+      .from("districts")
+      .select("id, name, code")
+      .order("name", { ascending: true }),
+    loadDivisions(supabase),
+    loadAidTypes(supabase, { activeOnly: false }),
+    fetchBeneficiaryBreakdownRows(supabase),
+    Promise.all(
+      months.map(async (bucket) => {
+        const [subRes, appRes] = await Promise.all([
+          supabase
+            .from("beneficiaries")
+            .select("id", { count: "exact", head: true })
+            .in("status", SUBMITTED_PIPELINE_STATUSES)
+            .gte("created_at", bucket.startIso)
+            .lt("created_at", bucket.endIso),
+          supabase
+            .from("beneficiaries")
+            .select("id", { count: "exact", head: true })
+            .eq("status", "approved")
+            .gte("created_at", bucket.startIso)
+            .lt("created_at", bucket.endIso),
+        ]);
+        return {
+          key: bucket.key,
+          label: bucket.label,
+          submitted: subRes.count ?? 0,
+          approved: appRes.count ?? 0,
+        };
+      })
+    ),
+  ]);
 
   const countsMap = Object.fromEntries(statusEntries) as Record<
     BeneficiaryStatus,
@@ -161,7 +213,14 @@ export async function loadDashboardMetrics(
   >;
   const total = ALL_STATUSES.reduce((sum, s) => sum + countsMap[s], 0);
 
-  const districts = (districtsRes.data as District[]) ?? [];
+  const districts = ((districtsRes.data as District[]) ?? []).map((d) => ({
+    ...d,
+    id: Number(d.id),
+  }));
+  const districtMap = new Map<number, District>(
+    districts.map((d) => [Number(d.id), d])
+  );
+
   const districtMetricsRaw = await Promise.all(
     districts.map(async (d) => {
       const { count } = await supabase
@@ -177,27 +236,61 @@ export async function loadDashboardMetrics(
     })
   );
 
-  // For team_leader, show districts with >0 applications (or all if admin).
   const districtMetrics = (
     role === "team_leader"
       ? districtMetricsRaw.filter((d) => d.count > 0)
       : districtMetricsRaw
   ).sort((a, b) => b.count - a.count);
 
+  const divisionCountMap = new Map<number, number>();
   const aidCounts = new Map<string, number>();
-  for (const row of aidTypeRows.data ?? []) {
+
+  for (const row of breakdownRows) {
+    const divId = parsePositiveInt(row.division_id);
+    if (divId) {
+      divisionCountMap.set(divId, (divisionCountMap.get(divId) ?? 0) + 1);
+    }
+
     const label = String(row.aid_type ?? "").trim();
-    if (!label) continue;
-    aidCounts.set(label, (aidCounts.get(label) ?? 0) + 1);
+    if (label) {
+      aidCounts.set(label, (aidCounts.get(label) ?? 0) + 1);
+    }
   }
 
-  const aidTypeMetrics: AidTypeMetric[] = Array.from(aidCounts.entries())
+  const divisionMetrics: DivisionMetric[] = divisionsList
+    .map((div) => {
+      const count = divisionCountMap.get(Number(div.id)) ?? 0;
+      const dist = districtMap.get(Number(div.district_id));
+      return {
+        id: Number(div.id),
+        name: div.name,
+        districtCode: dist?.code ? String(dist.code) : "",
+        count,
+      };
+    })
+    .filter((d) => d.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
+
+  const aidLabelMap = buildAidTypeLabelMap(aidTypesMaster, locale);
+  const mergedAidCounts = new Map<string, number>();
+  for (const [rawName, count] of aidCounts.entries()) {
+    const displayLabel = resolveAidTypeLabel(rawName, aidLabelMap);
+    mergedAidCounts.set(
+      displayLabel,
+      (mergedAidCounts.get(displayLabel) ?? 0) + count
+    );
+  }
+
+  const aidTypeMetrics: AidTypeMetric[] = Array.from(mergedAidCounts.entries())
     .map(([aidType, count]) => ({ aidType, count }))
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
 
   return {
     statusCounts: { ...countsMap, total },
     districtMetrics,
+    divisionMetrics,
     monthlyTrend: trendEntries,
     aidTypeMetrics,
   };

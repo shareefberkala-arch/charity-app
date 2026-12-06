@@ -4,6 +4,8 @@ import type { Translations } from "@/lib/i18n";
 export type NavIconName =
   | "dashboard"
   | "districts"
+  | "divisions"
+  | "aidTypes"
   | "users"
   | "applications"
   | "newApplication"
@@ -25,6 +27,8 @@ export function getNavItemsForRole(
       return [
         { href: "/dashboard", label: t.nav.dashboard, icon: "dashboard" },
         { href: "/districts", label: t.nav.districts, icon: "districts" },
+        { href: "/divisions", label: t.nav.divisionsUnits, icon: "divisions" },
+        { href: "/aid-types", label: t.nav.aidTypes, icon: "aidTypes" },
         { href: "/users", label: t.nav.users, icon: "users" },
         {
           href: "/applications/new",

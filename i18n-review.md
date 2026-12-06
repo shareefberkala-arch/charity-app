@@ -19,6 +19,12 @@ Please review the Malayalam (`ml`) and Kannada (`kn`) translations listed below 
 | `notifications.liveConnected` / `pollingFallback` | Live / Auto-refresh (30s) | തത്സമയം / സ്വയം പുതുക്കൽ (30s) | Small status badge labels; verify naturalness. |
 | `auditLogs.systemActor` | System / Trigger | സിസ്റ്റം / ഓട്ടോമാറ്റിക് | Used "ഓട്ടോമാറ്റിക്" instead of technical "ട്രിഗർ" for readability; confirm preference. |
 | `sessionTimeout.warningBody` | You have been inactive. For your security, you will be signed out in | നിങ്ങൾ കുറച്ചുനേരമായി ഉപയോഗിക്കുന്നില്ല. സുരക്ഷയ്ക്കായി നിങ്ങളെ സൈൻ ഔട്ട് ചെയ്യാൻ ഇനി | Followed directly by `MM:SS` countdown; verify sentence flow with trailing countdown timer. |
+| `nav.divisionsUnits` | Divisions & Units | ഡിവിഷനുകളും യൂണിറ്റുകളും | Transliterated "Divisions" and "Units" to match local administrative terms; confirm vs Malayalam equivalents like "മേഖലകൾ / ഘടകങ്ങൾ". |
+| `applications.divisionLabel` / `unitLabel` | Division / Unit | ഡിവിഷൻ / യൂണിറ്റ് | Transliterated "Division" and "Unit" rather than translating literally so field workers recognize exact hierarchy names. |
+| `applications.indianPhoneInvalid` | Enter a valid 10-digit Indian mobile number (starting with 6-9). | ശരിയായ 10 അക്ക ഇന്ത്യൻ മൊബൈൽ നമ്പർ നൽകുക (6-9 ൽ തുടങ്ങുന്നത്). | Verify naturalness of "(6-9 ൽ തുടങ്ങുന്നത്)" in validation text. |
+| `applications.entryReasonLabel` | Reason for adding this application | ഈ അപേക്ഷ ചേർക്കാനുള്ള കാരണം | Check tone for super_admin internal prompt. |
+| `adminRemarks.remarksSectionSubtitle` | Append-only internal remarks visible only to Super Admins. | സൂപ്പർ അഡ്മിൻമാർക്ക് മാത്രം കാണാവുന്ന ആന്തരിക കുറിപ്പുകൾ (മാറ്റം വരുത്താനാവില്ല). | Used "(മാറ്റം വരുത്താനാവില്ല)" for "append-only / immutable"; confirm clarity. |
+| `divisionsPage.bulkImportSubtitle` | Paste one entry per line: "Division, Unit" or "Division". | ഓരോ വരിയിലും "Division, Unit" അല്ലെങ്കിൽ "Division" എന്ന രീതിയിൽ നൽകുക. | Kept format example `"Division, Unit"` in English script so users understand exact comma syntax. |
 
 ## Kannada (`src/lib/i18n/kn.ts`)
 
@@ -35,3 +41,8 @@ Please review the Malayalam (`ml`) and Kannada (`kn`) translations listed below 
 | `auditLogs.systemActor` | System / Trigger | ಸಿಸ್ಟಮ್ / ಟ್ರಿಗರ್ | Kept "ಟ್ರಿಗರ್" in Kannada script; confirm if "ಸ್ವಯಂಚಾಲಿತ" is clearer. |
 | `sessionTimeout.warningBody` | You have been inactive. For your security, you will be signed out in | ನೀವು ನಿಷ್ಕ್ರಿಯರಾಗಿದ್ದೀರಿ. ನಿಮ್ಮ ಭದ್ರತೆಗಾಗಿ ನೀವು ಸೈನ್ ಔಟ್ ಆಗಲು ಇನ್ನು | Followed directly by `MM:SS` countdown; verify natural grammar with the trailing timer. |
 | `filters.allAidTypes` | All Aid Types | ಎಲ್ಲಾ ನೆರವಿನ ವಿಧಗಳು | Verify plural/naturalness vs "ಎಲ್ಲಾ ಬಗೆಯ ನೆರವು". |
+| `nav.divisionsUnits` | Divisions & Units | ಡಿವಿಷನ್ ಮತ್ತು ಯೂನಿಟ್‌ಗಳು | Transliterated "Division" and "Unit" for clarity with English records; confirm vs pure Kannada words like "ವಿಭಾಗ / ಘಟಕ". |
+| `applications.indianPhoneInvalid` | Enter a valid 10-digit Indian mobile number (starting with 6-9). | ಸರಿಯಾದ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ (6-9 ರಿಂದ ಪ್ರಾರಂಭವಾಗುವುದು). | Verify phrasing for "(starting with 6-9)". |
+| `applications.entryReasonLabel` | Reason for adding this application | ಈ ಅರ್ಜಿಯನ್ನು ಸೇರಿಸಲು ಕಾರಣ | Check formal administrative tone. |
+| `adminRemarks.remarksSectionSubtitle` | Append-only internal remarks visible only to Super Admins. | ಸೂಪರ್ ಅಡ್ಮಿನ್‌ಗಳಿಗೆ ಮಾತ್ರ ಕಾಣುವ ಆಂತರಿಕ ಟಿಪ್ಪಣಿಗಳು (ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ). | Used "(ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ)" for append-only behavior. |
+| `divisionsPage.bulkImportSubtitle` | Paste one entry per line: "Division, Unit" or "Division". | ಪ್ರತಿ ಸಾಲಿನಲ್ಲಿ "Division, Unit" ಅಥವಾ "Division" ನಮೂದಿಸಿ. | Kept `"Division, Unit"` in English so users match the comma delimiter accurately. |

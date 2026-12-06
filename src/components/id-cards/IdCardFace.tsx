@@ -9,6 +9,8 @@ export interface CardRenderData {
   idNumber: string;
   fullName: string;
   districtLabel: string;
+  divisionLabel?: string | null;
+  unitLabel?: string | null;
   teamCode: string | null;
   issueDate: string;
   signedPhotoUrl: string | null;
@@ -74,8 +76,8 @@ export function IdCardFront({
             </p>
           </div>
 
-          <div className="space-y-[0.5mm] text-[6.8pt] leading-snug text-slate-700">
-            <p className="break-words">
+          <div className="space-y-[0.35mm] text-[6.3pt] leading-tight text-slate-700">
+            <p className="truncate">
               <span className="font-semibold text-slate-500">
                 {t.idCards.districtLabel}:{" "}
               </span>
@@ -83,8 +85,24 @@ export function IdCardFront({
                 {card.districtLabel}
               </span>
             </p>
+            <p className="truncate">
+              <span className="font-semibold text-slate-500">
+                {t.idCards.divisionLabel}:{" "}
+              </span>
+              <span className="font-medium text-slate-900">
+                {card.divisionLabel || "—"}
+              </span>
+            </p>
+            <p className="truncate">
+              <span className="font-semibold text-slate-500">
+                {t.idCards.unitLabel}:{" "}
+              </span>
+              <span className="font-medium text-slate-900">
+                {card.unitLabel || "—"}
+              </span>
+            </p>
             {card.teamCode && (
-              <p className="break-words">
+              <p className="truncate">
                 <span className="font-semibold text-slate-500">
                   {t.idCards.teamCodeLabel}:{" "}
                 </span>
@@ -93,7 +111,7 @@ export function IdCardFront({
                 </span>
               </p>
             )}
-            <p className="break-words">
+            <p className="truncate">
               <span className="font-semibold text-slate-500">
                 {t.idCards.issuedLabel}:{" "}
               </span>

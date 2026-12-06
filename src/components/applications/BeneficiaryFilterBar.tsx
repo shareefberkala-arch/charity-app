@@ -1,24 +1,42 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   buildFilterQueryString,
+  parsePositiveInt,
   type BeneficiaryListFilters,
   type BeneficiarySortOption,
+  type EnteredByFilterOption,
   type FilterTeamOption,
 } from "@/lib/applications/filters";
-import { useI18n } from "@/components/i18n/I18nProvider";
-import type { BeneficiaryStatus, District, UserRole } from "@/types/database";
+import { formatNumber } from "@/lib/i18n";
+import type {
+  BeneficiaryStatus,
+  District,
+  Division,
+  Unit,
+  UserRole,
+} from "@/types/database";
+
+export interface AidTypeFilterOption {
+  value: string;
+  label: string;
+}
 
 interface BeneficiaryFilterBarProps {
   basePath: string;
   role: UserRole;
   filters: BeneficiaryListFilters;
   districts?: District[];
+  divisions?: Division[];
+  units?: Unit[];
+  fixedDistrictId?: number | null;
   teamOptions?: FilterTeamOption[];
-  aidTypes: string[];
+  aidTypes: AidTypeFilterOption[];
+  totalCount?: number;
   showStatusFilter?: boolean;
   defaultStatus?: string;
   includeIdSort?: boolean;
@@ -38,21 +56,43 @@ export function BeneficiaryFilterBar({
   role,
   filters,
   districts = [],
+  divisions = [],
+  units = [],
+  fixedDistrictId = null,
   teamOptions = [],
   aidTypes,
+  totalCount,
   showStatusFilter = true,
   defaultStatus = "submitted",
   includeIdSort = false,
 }: BeneficiaryFilterBarProps) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [searchInput, setSearchInput] = useState(filters.q);
   const [fromDate, setFromDate] = useState(filters.from);
   const [toDate, setToDate] = useState(filters.to);
 
   const canExport = role === "super_admin" || role === "team_leader";
   const showDistrict = role === "super_admin";
+  const showHierarchyAndEnteredBy =
+    role === "super_admin" || role === "team_leader";
   const showTeam = role === "super_admin" || role === "team_leader";
+
+  const activeDistrictId =
+    role === "super_admin"
+      ? parsePositiveInt(filters.district)
+      : parsePositiveInt(fixedDistrictId);
+
+  const availableDivisions = useMemo(() => {
+    if (!activeDistrictId) return [];
+    return divisions.filter((d) => Number(d.district_id) === activeDistrictId);
+  }, [divisions, activeDistrictId]);
+
+  const activeDivisionId = parsePositiveInt(filters.division);
+  const availableUnits = useMemo(() => {
+    if (!activeDivisionId) return [];
+    return units.filter((u) => Number(u.division_id) === activeDivisionId);
+  }, [units, activeDivisionId]);
 
   function applyAndNavigate(overrides: Partial<BeneficiaryListFilters>) {
     const next: BeneficiaryListFilters = {
@@ -102,8 +142,11 @@ export function BeneficiaryFilterBar({
   const hasActiveFilters =
     Boolean(filters.q) ||
     filters.district !== "all" ||
+    filters.division !== "all" ||
+    filters.unit !== "all" ||
     filters.team !== "all" ||
     filters.aidType !== "all" ||
+    filters.enteredBy !== "all" ||
     Boolean(filters.from) ||
     Boolean(filters.to) ||
     filters.sort !== "newest";
@@ -164,9 +207,9 @@ export function BeneficiaryFilterBar({
             className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
           >
             <option value="all">{t.filters.allAidTypes}</option>
-            {aidTypes.map((type) => (
-              <option key={type} value={type}>
-                {type}
+            {aidTypes.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
@@ -204,7 +247,12 @@ export function BeneficiaryFilterBar({
               aria-label={t.adminReview.filterDistrictLabel}
               value={filters.district}
               onChange={(e) =>
-                applyAndNavigate({ district: e.target.value, page: 1 })
+                applyAndNavigate({
+                  district: e.target.value,
+                  division: "all",
+                  unit: "all",
+                  page: 1,
+                })
               }
               className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
             >
@@ -212,6 +260,50 @@ export function BeneficiaryFilterBar({
               {districts.map((d) => (
                 <option key={d.id} value={String(d.id)}>
                   {d.name} ({d.code})
+                </option>
+              ))}
+            </select>
+          )}
+
+          {/* Division (dependent on district) */}
+          {showHierarchyAndEnteredBy && (
+            <select
+              aria-label={t.filters.divisionLabel}
+              disabled={!activeDistrictId}
+              value={filters.division}
+              onChange={(e) =>
+                applyAndNavigate({
+                  division: e.target.value,
+                  unit: "all",
+                  page: 1,
+                })
+              }
+              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-100 disabled:text-slate-400"
+            >
+              <option value="all">{t.filters.allDivisions}</option>
+              {availableDivisions.map((d) => (
+                <option key={d.id} value={String(d.id)}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {/* Unit (dependent on division) */}
+          {showHierarchyAndEnteredBy && (
+            <select
+              aria-label={t.filters.unitLabel}
+              disabled={!activeDivisionId}
+              value={filters.unit}
+              onChange={(e) =>
+                applyAndNavigate({ unit: e.target.value, page: 1 })
+              }
+              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-100 disabled:text-slate-400"
+            >
+              <option value="all">{t.filters.allUnits}</option>
+              {availableUnits.map((u) => (
+                <option key={u.id} value={String(u.id)}>
+                  {u.name}
                 </option>
               ))}
             </select>
@@ -241,6 +333,25 @@ export function BeneficiaryFilterBar({
                   {opt.label}
                 </option>
               ))}
+            </select>
+          )}
+
+          {/* Entered By (admin / team) */}
+          {showHierarchyAndEnteredBy && (
+            <select
+              aria-label={t.filters.enteredByLabel}
+              value={filters.enteredBy}
+              onChange={(e) =>
+                applyAndNavigate({
+                  enteredBy: e.target.value as EnteredByFilterOption,
+                  page: 1,
+                })
+              }
+              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+            >
+              <option value="all">{t.filters.enteredByAll}</option>
+              <option value="admin">{t.filters.enteredByAdmin}</option>
+              <option value="team">{t.filters.enteredByTeam}</option>
             </select>
           )}
 
@@ -279,7 +390,7 @@ export function BeneficiaryFilterBar({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="submit"
               className="min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700"
@@ -294,6 +405,11 @@ export function BeneficiaryFilterBar({
               >
                 {t.filters.resetFilters}
               </button>
+            )}
+            {typeof totalCount === "number" && (
+              <span className="px-2 text-xs font-medium text-slate-600">
+                {formatNumber(totalCount, locale)} {t.filters.resultsFound}
+              </span>
             )}
           </div>
 

@@ -1,9 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CardRenderData } from "@/components/id-cards/IdCardFace";
+import { parsePositiveInt } from "@/lib/applications/filters";
+import { loadDivisions, loadUnits } from "@/lib/applications/lookups";
 import { buildVerifyUrl, generateQrSvg } from "@/lib/cards/qr";
 import { formatDate, type Locale } from "@/lib/i18n";
 import { getServerTranslations } from "@/lib/i18n/server";
-import type { Beneficiary, District } from "@/types/database";
+import type {
+  Beneficiary,
+  District,
+  Division,
+  Unit,
+} from "@/types/database";
 
 function formatIssueDate(beneficiary: Beneficiary, locale: Locale): string {
   const raw =
@@ -51,7 +58,14 @@ export async function buildCardRenderList(
     )
   );
 
-  const [districtsRes, leadersRes, signedUrlsRes, qrSvgs] = await Promise.all([
+  const [
+    districtsRes,
+    leadersRes,
+    signedUrlsRes,
+    qrSvgs,
+    divisionsList,
+    unitsList,
+  ] = await Promise.all([
     districtIds.length > 0
       ? supabase
           .from("districts")
@@ -80,10 +94,18 @@ export async function buildCardRenderList(
           : Promise.resolve("")
       )
     ),
+    loadDivisions(supabase),
+    loadUnits(supabase),
   ]);
 
   const districtMap = new Map<number, District>(
     ((districtsRes.data as District[]) ?? []).map((d) => [Number(d.id), d])
+  );
+  const divisionMap = new Map<number, Division>(
+    divisionsList.map((d) => [Number(d.id), d])
+  );
+  const unitMap = new Map<number, Unit>(
+    unitsList.map((u) => [Number(u.id), u])
   );
 
   const teamCodeMap = new Map<string, string | null>(
@@ -105,6 +127,10 @@ export async function buildCardRenderList(
       b.district_id != null
         ? districtMap.get(Number(b.district_id)) ?? null
         : null;
+    const divId = parsePositiveInt(b.division_id);
+    const unitId = parsePositiveInt(b.unit_id);
+    const division = divId ? divisionMap.get(divId) ?? null : null;
+    const unit = unitId ? unitMap.get(unitId) ?? null : null;
     const teamCode = b.team_leader_id
       ? teamCodeMap.get(String(b.team_leader_id)) ?? null
       : null;
@@ -116,6 +142,8 @@ export async function buildCardRenderList(
       districtLabel: dist
         ? `${dist.name} (${dist.code})`
         : t.dashboard.notAssigned,
+      divisionLabel: division?.name ?? null,
+      unitLabel: unit?.name ?? null,
       teamCode,
       issueDate: formatIssueDate(b, locale),
       signedPhotoUrl: b.photo_path

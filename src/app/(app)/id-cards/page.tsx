@@ -1,3 +1,4 @@
+import type { AidTypeFilterOption } from "@/components/applications/BeneficiaryFilterBar";
 import {
   ApprovedIdCardsList,
   type ApprovedCardListItem,
@@ -8,17 +9,32 @@ import {
   parseBeneficiaryFilters,
   type FilterTeamOption,
 } from "@/lib/applications/filters";
+import {
+  buildAidTypeLabelMap,
+  getAidTypeDisplayName,
+  loadAidTypes,
+  loadDivisions,
+  loadEnteredByScopeIds,
+  loadUnits,
+  resolveAidTypeLabel,
+} from "@/lib/applications/lookups";
 import { requireRole } from "@/lib/auth/session";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
-import type { Beneficiary, District, Profile } from "@/types/database";
+import type {
+  Beneficiary,
+  District,
+  Division,
+  Profile,
+  Unit,
+} from "@/types/database";
 
 export default async function ApprovedIdCardsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [, rawParams, { t }] = await Promise.all([
+  const [profile, rawParams, { locale, t }] = await Promise.all([
     requireRole(["super_admin"]),
     searchParams,
     getServerTranslations(),
@@ -33,6 +49,11 @@ export default async function ApprovedIdCardsPage({
   const to = from + APPLICATIONS_PAGE_SIZE - 1;
 
   const supabase = await createClient();
+  const scopeIds = await loadEnteredByScopeIds(
+    supabase,
+    String(profile.id),
+    profile.role
+  );
 
   const baseQuery = supabase
     .from("beneficiaries")
@@ -40,33 +61,51 @@ export default async function ApprovedIdCardsPage({
   const filteredQuery = applyBeneficiaryFilters(
     baseQuery,
     filters,
-    "super_admin"
+    "super_admin",
+    scopeIds
   ).range(from, to);
 
-  const [districtsResult, approvedResult, leadersResult, aidTypesResult] =
-    await Promise.all([
-      supabase
-        .from("districts")
-        .select("id, name, code")
-        .order("name", { ascending: true }),
-      filteredQuery,
-      supabase
-        .from("profiles")
-        .select(
-          "id, full_name, team_code, district:districts(id, name, code)"
-        )
-        .eq("role", "team_leader")
-        .order("full_name", { ascending: true }),
-      supabase
-        .from("beneficiaries")
-        .select("aid_type")
-        .eq("status", "approved")
-        .limit(1000),
-    ]);
+  const [
+    districtsResult,
+    approvedResult,
+    leadersResult,
+    aidTypesResult,
+    divisionsList,
+    unitsList,
+    aidTypesMaster,
+  ] = await Promise.all([
+    supabase
+      .from("districts")
+      .select("id, name, code")
+      .order("name", { ascending: true }),
+    filteredQuery,
+    supabase
+      .from("profiles")
+      .select("id, full_name, team_code, district:districts(id, name, code)")
+      .eq("role", "team_leader")
+      .order("full_name", { ascending: true }),
+    supabase
+      .from("beneficiaries")
+      .select("aid_type")
+      .eq("status", "approved")
+      .limit(1000),
+    loadDivisions(supabase),
+    loadUnits(supabase),
+    loadAidTypes(supabase, { activeOnly: false }),
+  ]);
 
-  const districts = (districtsResult.data as District[]) ?? [];
+  const districts = ((districtsResult.data as District[]) ?? []).map((d) => ({
+    ...d,
+    id: Number(d.id),
+  }));
   const districtMap = new Map<number, District>(
     districts.map((d) => [Number(d.id), d])
+  );
+  const divisionMap = new Map<number, Division>(
+    divisionsList.map((d) => [Number(d.id), d])
+  );
+  const unitMap = new Map<number, Unit>(
+    unitsList.map((u) => [Number(u.id), u])
   );
 
   const teamOptions: FilterTeamOption[] = (
@@ -81,12 +120,25 @@ export default async function ApprovedIdCardsPage({
     };
   });
 
-  const aidTypesSet = new Set<string>(t.applications.aidTypePresets);
+  const aidLabelMap = buildAidTypeLabelMap(aidTypesMaster, locale);
+  const aidOptionByLower = new Map<string, AidTypeFilterOption>();
+  for (const item of aidTypesMaster) {
+    const key = item.name.trim().toLowerCase();
+    if (!key) continue;
+    aidOptionByLower.set(key, {
+      value: item.name,
+      label: getAidTypeDisplayName(item, locale),
+    });
+  }
   for (const row of aidTypesResult.data ?? []) {
     const val = String(row.aid_type ?? "").trim();
-    if (val) aidTypesSet.add(val);
+    if (!val) continue;
+    const key = val.toLowerCase();
+    if (!aidOptionByLower.has(key)) {
+      aidOptionByLower.set(key, { value: val, label: val });
+    }
   }
-  const aidTypes = Array.from(aidTypesSet).sort((a, b) => a.localeCompare(b));
+  const aidTypes: AidTypeFilterOption[] = Array.from(aidOptionByLower.values());
 
   const approvedList = (approvedResult.data as Beneficiary[]) ?? [];
   const totalCount = approvedResult.count ?? 0;
@@ -96,6 +148,12 @@ export default async function ApprovedIdCardsPage({
       row.district_id != null
         ? districtMap.get(Number(row.district_id)) ?? null
         : null;
+    const division =
+      row.division_id != null
+        ? divisionMap.get(Number(row.division_id)) ?? null
+        : null;
+    const unit =
+      row.unit_id != null ? unitMap.get(Number(row.unit_id)) ?? null : null;
 
     return {
       id: String(row.id),
@@ -105,6 +163,9 @@ export default async function ApprovedIdCardsPage({
       districtLabel: dist
         ? `${dist.name} (${dist.code})`
         : t.dashboard.notAssigned,
+      divisionName: division?.name ?? null,
+      unitName: unit?.name ?? null,
+      aidTypeLabel: resolveAidTypeLabel(row.aid_type, aidLabelMap),
       approvalDate: row.approved_at ?? row.updated_at ?? row.created_at ?? null,
     };
   });
@@ -113,6 +174,8 @@ export default async function ApprovedIdCardsPage({
     <ApprovedIdCardsList
       items={items}
       districts={districts}
+      divisions={divisionsList}
+      units={unitsList}
       teamOptions={teamOptions}
       aidTypes={aidTypes}
       totalCount={totalCount}

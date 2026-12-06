@@ -35,6 +35,10 @@ const TABLE_OPTIONS = [
   "profiles",
   "districts",
   "aid_records",
+  "divisions",
+  "units",
+  "aid_types",
+  "application_remarks",
 ] as const;
 
 const ACTION_OPTIONS = ["INSERT", "UPDATE", "DELETE"] as const;
@@ -293,7 +297,7 @@ export function AuditLogsViewer({
             <option value="all">{t.auditLogs.allTables}</option>
             {TABLE_OPTIONS.map((tbl) => (
               <option key={tbl} value={tbl}>
-                {tbl}
+                {t.auditLogs.tables[tbl]}
               </option>
             ))}
           </select>
@@ -408,8 +412,10 @@ export function AuditLogsViewer({
                     >
                       {actionUpper}
                     </span>
-                    <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
-                      {log.table_name}
+                    <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800">
+                      {t.auditLogs.tables[
+                        log.table_name as keyof typeof t.auditLogs.tables
+                      ] ?? log.table_name}
                     </span>
                     {log.record_id && (
                       <span className="font-mono text-xs text-slate-500">

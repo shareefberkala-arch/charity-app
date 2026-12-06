@@ -11,7 +11,10 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { BeneficiaryFilterBar } from "@/components/applications/BeneficiaryFilterBar";
+import {
+  BeneficiaryFilterBar,
+  type AidTypeFilterOption,
+} from "@/components/applications/BeneficiaryFilterBar";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import {
@@ -20,18 +23,24 @@ import {
   type FilterTeamOption,
 } from "@/lib/applications/filters";
 import { formatNumber } from "@/lib/i18n";
-import type { Beneficiary, UserRole } from "@/types/database";
+import type { Beneficiary, Division, Unit, UserRole } from "@/types/database";
 
 export interface BeneficiaryListItem extends Beneficiary {
   signedPhotoUrl: string | null;
+  divisionName: string | null;
+  unitName: string | null;
+  aidTypeLabel: string;
   creatorName: string | null;
 }
 
 interface ApplicationsListProps {
   applications: BeneficiaryListItem[];
   role: UserRole;
+  fixedDistrictId?: number | null;
+  divisions: Division[];
+  units: Unit[];
   teamOptions: FilterTeamOption[];
-  aidTypes: string[];
+  aidTypes: AidTypeFilterOption[];
   totalCount: number;
   pageSize: number;
   filters: BeneficiaryListFilters;
@@ -40,6 +49,9 @@ interface ApplicationsListProps {
 export function ApplicationsList({
   applications,
   role,
+  fixedDistrictId = null,
+  divisions,
+  units,
   teamOptions,
   aidTypes,
   totalCount,
@@ -86,8 +98,12 @@ export function ApplicationsList({
         basePath="/applications"
         role={role}
         filters={filters}
+        divisions={divisions}
+        units={units}
+        fixedDistrictId={fixedDistrictId}
         teamOptions={teamOptions}
         aidTypes={aidTypes}
+        totalCount={totalCount}
         showStatusFilter
         defaultStatus="all"
         includeIdSort
@@ -132,17 +148,28 @@ export function ApplicationsList({
                     </div>
 
                     <p className="mt-1 text-xs font-medium text-emerald-700">
-                      {item.aid_type}
+                      {item.aidTypeLabel}
                     </p>
 
                     <div className="mt-2 space-y-1 text-xs text-slate-600">
                       <p className="flex items-center gap-1.5">
                         <Phone className="h-3.5 w-3.5 text-slate-400" />
-                        <span>{item.phone}</span>
+                        <span>{item.phone || "—"}</span>
                       </p>
                       <p className="flex items-center gap-1.5 truncate">
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                        <span className="truncate">{item.place}</span>
+                        <span className="truncate">{item.place || "—"}</span>
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {t.applications.divisionLabel}:{" "}
+                        <span className="font-medium text-slate-700">
+                          {item.divisionName || "—"}
+                        </span>
+                        {" · "}
+                        {t.applications.unitLabel}:{" "}
+                        <span className="font-medium text-slate-700">
+                          {item.unitName || "—"}
+                        </span>
                       </p>
                       {isLeader && item.creatorName && (
                         <p className="flex items-center gap-1.5 truncate">

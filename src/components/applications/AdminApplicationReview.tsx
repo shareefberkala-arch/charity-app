@@ -15,13 +15,16 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  addApplicationRemarkAction,
   approveBeneficiaryAction,
   reviewBeneficiaryAction,
 } from "@/app/(app)/applications/[id]/actions";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { formatDate } from "@/lib/i18n";
+import { formatDate, formatDateTime } from "@/lib/i18n";
 import type {
+  ApplicationRemark,
+  ApplicationRemarkKind,
   Beneficiary,
   District,
   DuplicateMatchItem,
@@ -32,24 +35,38 @@ interface AdminApplicationReviewProps {
   beneficiary: Beneficiary;
   signedPhotoUrl: string | null;
   district: District | null;
+  divisionName: string | null;
+  unitName: string | null;
+  aidTypeLabel?: string | null;
   creator: Pick<Profile, "id" | "full_name" | "phone" | "email"> | null;
   leader: Pick<Profile, "id" | "full_name" | "team_code"> | null;
   enteredByAdmin?: boolean;
   canEdit?: boolean;
   possibleDuplicates?: DuplicateMatchItem[];
+  initialRemarks?: ApplicationRemark[];
 }
 
 type PendingAction = "approve" | "returned" | "rejected" | null;
+
+const REMARK_KIND_BADGES: Record<ApplicationRemarkKind, string> = {
+  entry_reason: "border-indigo-200 bg-indigo-50 text-indigo-800",
+  approval_reason: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  note: "border-slate-200 bg-slate-100 text-slate-700",
+};
 
 export function AdminApplicationReview({
   beneficiary,
   signedPhotoUrl,
   district,
+  divisionName,
+  unitName,
+  aidTypeLabel = null,
   creator,
   leader,
   enteredByAdmin = false,
   canEdit = false,
   possibleDuplicates = [],
+  initialRemarks = [],
 }: AdminApplicationReviewProps) {
   const router = useRouter();
   const { locale, t } = useI18n();
@@ -64,19 +81,32 @@ export function AdminApplicationReview({
 
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
   const [noteInput, setNoteInput] = useState("");
+  const [approvalRemarkInput, setApprovalRemarkInput] = useState("");
+  const [remarkWarningAfterApproval, setRemarkWarningAfterApproval] = useState<
+    string | null
+  >(null);
+
+  const [remarks, setRemarks] = useState<ApplicationRemark[]>(initialRemarks);
+  const [newAdminNote, setNewAdminNote] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [noteSuccess, setNoteSuccess] = useState<string | null>(null);
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const displayAidType = aidTypeLabel || beneficiary.aid_type || "—";
+
   async function handleConfirmApprove() {
     setError(null);
     setSuccessMessage(null);
+    setRemarkWarningAfterApproval(null);
     setBusy(true);
 
     const result = await approveBeneficiaryAction(beneficiary.id);
-    setBusy(false);
-
     if (!result.ok) {
+      setBusy(false);
       setError(result.error || t.app.unexpectedError);
       return;
     }
@@ -85,8 +115,57 @@ export function AdminApplicationReview({
     if (result.idNumber) {
       setIdNumber(result.idNumber);
     }
+
+    const cleanApprovalRemark = approvalRemarkInput.trim();
+    if (cleanApprovalRemark) {
+      const remarkRes = await addApplicationRemarkAction({
+        beneficiaryId: beneficiary.id,
+        kind: "approval_reason",
+        remark: cleanApprovalRemark,
+      });
+      if (remarkRes.ok && remarkRes.remark) {
+        setRemarks((prev) => [remarkRes.remark!, ...prev]);
+      } else {
+        setRemarkWarningAfterApproval(
+          remarkRes.error || t.app.unexpectedError
+        );
+      }
+    }
+
+    setBusy(false);
     setPendingAction(null);
+    setApprovalRemarkInput("");
     setSuccessMessage(t.adminReview.approvedSuccess);
+    router.refresh();
+  }
+
+  async function handleAddAdminNote(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = newAdminNote.trim();
+    setNoteError(null);
+    setNoteSuccess(null);
+
+    if (!clean) {
+      setNoteError(t.adminRemarks.noteRequired);
+      return;
+    }
+
+    setSavingNote(true);
+    const res = await addApplicationRemarkAction({
+      beneficiaryId: beneficiary.id,
+      kind: "note",
+      remark: clean,
+    });
+    setSavingNote(false);
+
+    if (!res.ok || !res.remark) {
+      setNoteError(res.error || t.app.unexpectedError);
+      return;
+    }
+
+    setRemarks((prev) => [res.remark!, ...prev]);
+    setNewAdminNote("");
+    setNoteSuccess(t.adminRemarks.noteAddedSuccess);
     router.refresh();
   }
 
@@ -155,7 +234,7 @@ export function AdminApplicationReview({
                 </span>
               )}
               <span className="text-xs text-slate-500">
-                {beneficiary.aid_type}
+                {displayAidType}
               </span>
             </div>
           </div>
@@ -243,6 +322,18 @@ export function AdminApplicationReview({
         </div>
       )}
 
+      {remarkWarningAfterApproval && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+        >
+          <span className="font-semibold">
+            {t.adminRemarks.remarkSaveFailedAfterApproval}{" "}
+          </span>
+          <span>{remarkWarningAfterApproval}</span>
+        </div>
+      )}
+
       {successMessage && status !== "approved" && (
         <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
           <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
@@ -293,7 +384,7 @@ export function AdminApplicationReview({
                 {t.applications.guardianNameLabel}
               </dt>
               <dd className="mt-0.5 text-sm font-semibold text-slate-900">
-                {beneficiary.guardian_name}
+                {beneficiary.guardian_name || "—"}
               </dd>
             </div>
             <div>
@@ -301,9 +392,11 @@ export function AdminApplicationReview({
                 {t.applications.genderLabel}
               </dt>
               <dd className="mt-0.5 text-sm text-slate-900">
-                {t.applications.genders[
-                  beneficiary.gender as keyof typeof t.applications.genders
-                ] ?? beneficiary.gender}
+                {beneficiary.gender
+                  ? t.applications.genders[
+                      beneficiary.gender as keyof typeof t.applications.genders
+                    ] ?? beneficiary.gender
+                  : "—"}
               </dd>
             </div>
             <div>
@@ -311,7 +404,9 @@ export function AdminApplicationReview({
                 {t.applications.dobLabel}
               </dt>
               <dd className="mt-0.5 text-sm text-slate-900">
-                {formatDate(beneficiary.date_of_birth, locale)}
+                {beneficiary.date_of_birth
+                  ? formatDate(beneficiary.date_of_birth, locale)
+                  : "—"}
               </dd>
             </div>
             <div>
@@ -319,7 +414,7 @@ export function AdminApplicationReview({
                 {t.applications.phoneLabel}
               </dt>
               <dd className="mt-0.5 text-sm font-medium text-slate-900">
-                {beneficiary.phone}
+                {beneficiary.phone || "—"}
               </dd>
             </div>
             <div>
@@ -327,7 +422,23 @@ export function AdminApplicationReview({
                 {t.applications.placeLabel}
               </dt>
               <dd className="mt-0.5 text-sm text-slate-900">
-                {beneficiary.place}
+                {beneficiary.place || "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-slate-500">
+                {t.applications.divisionLabel}
+              </dt>
+              <dd className="mt-0.5 text-sm font-medium text-slate-900">
+                {divisionName || "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-slate-500">
+                {t.applications.unitLabel}
+              </dt>
+              <dd className="mt-0.5 text-sm font-medium text-slate-900">
+                {unitName || "—"}
               </dd>
             </div>
             <div className="sm:col-span-2">
@@ -335,7 +446,7 @@ export function AdminApplicationReview({
                 {t.applications.addressLabel}
               </dt>
               <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-900">
-                {beneficiary.address}
+                {beneficiary.address || "—"}
               </dd>
             </div>
             <div>
@@ -343,7 +454,7 @@ export function AdminApplicationReview({
                 {t.applications.aidTypeLabel}
               </dt>
               <dd className="mt-0.5 text-sm font-semibold text-emerald-700">
-                {beneficiary.aid_type}
+                {displayAidType}
               </dd>
             </div>
             {beneficiary.notes && (
@@ -467,6 +578,22 @@ export function AdminApplicationReview({
                   {t.adminReview.confirmApproveBody}
                 </p>
               </div>
+              <div>
+                <label
+                  htmlFor="approval-remark"
+                  className="mb-1.5 block text-sm font-medium text-slate-700"
+                >
+                  {t.adminRemarks.approvalRemarkLabel}
+                </label>
+                <textarea
+                  id="approval-remark"
+                  rows={2}
+                  value={approvalRemarkInput}
+                  onChange={(e) => setApprovalRemarkInput(e.target.value)}
+                  placeholder={t.adminRemarks.approvalRemarkPlaceholder}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+                />
+              </div>
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
@@ -481,7 +608,10 @@ export function AdminApplicationReview({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => setPendingAction(null)}
+                  onClick={() => {
+                    setPendingAction(null);
+                    setApprovalRemarkInput("");
+                  }}
                   className="min-h-12 rounded-xl border border-slate-300 bg-white px-5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   {t.app.cancel}
@@ -553,6 +683,86 @@ export function AdminApplicationReview({
           )}
         </div>
       )}
+
+      {/* Admin-only Append-only Remarks Section */}
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="border-b border-slate-100 pb-3">
+          <h2 className="text-base font-bold text-slate-900">
+            {t.adminRemarks.remarksSectionTitle}
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {t.adminRemarks.remarksSectionSubtitle}
+          </p>
+        </div>
+
+        <form onSubmit={handleAddAdminNote} className="space-y-2.5">
+          <label
+            htmlFor="admin-add-note"
+            className="block text-xs font-medium text-slate-700"
+          >
+            {t.adminRemarks.addNoteLabel}
+          </label>
+          <textarea
+            id="admin-add-note"
+            rows={2}
+            value={newAdminNote}
+            onChange={(e) => setNewAdminNote(e.target.value)}
+            placeholder={t.adminRemarks.addNotePlaceholder}
+            className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+          />
+
+          {noteError && (
+            <p className="text-xs font-medium text-red-600">{noteError}</p>
+          )}
+          {noteSuccess && (
+            <p className="text-xs font-medium text-emerald-700">
+              {noteSuccess}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={savingNote}
+            className="inline-flex min-h-10 items-center rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+          >
+            {savingNote
+              ? t.adminRemarks.addingNote
+              : t.adminRemarks.addNoteButton}
+          </button>
+        </form>
+
+        {remarks.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
+            {t.adminRemarks.remarksEmpty}
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {remarks.map((item) => (
+              <li
+                key={item.id}
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                      REMARK_KIND_BADGES[item.kind] ?? REMARK_KIND_BADGES.note
+                    }`}
+                  >
+                    {t.adminRemarks.kinds[item.kind] ?? item.kind}
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    {item.created_by_name || t.dashboard.notAssigned} ·{" "}
+                    {formatDateTime(item.created_at, locale)}
+                  </span>
+                </div>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">
+                  {item.remark}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

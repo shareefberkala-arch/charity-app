@@ -12,7 +12,10 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { BeneficiaryFilterBar } from "@/components/applications/BeneficiaryFilterBar";
+import {
+  BeneficiaryFilterBar,
+  type AidTypeFilterOption,
+} from "@/components/applications/BeneficiaryFilterBar";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import {
@@ -21,12 +24,15 @@ import {
   type FilterTeamOption,
 } from "@/lib/applications/filters";
 import { formatNumber } from "@/lib/i18n";
-import type { Beneficiary, District } from "@/types/database";
+import type { Beneficiary, District, Division, Unit } from "@/types/database";
 
 export interface AdminApplicationListItem extends Beneficiary {
   signedPhotoUrl: string | null;
   districtName: string | null;
   districtCode: string | null;
+  divisionName: string | null;
+  unitName: string | null;
+  aidTypeLabel: string;
   creatorName: string | null;
   teamCode: string | null;
   enteredByAdmin: boolean;
@@ -35,8 +41,10 @@ export interface AdminApplicationListItem extends Beneficiary {
 interface AdminApplicationsListProps {
   applications: AdminApplicationListItem[];
   districts: District[];
+  divisions: Division[];
+  units: Unit[];
   teamOptions: FilterTeamOption[];
-  aidTypes: string[];
+  aidTypes: AidTypeFilterOption[];
   totalCount: number;
   pageSize: number;
   filters: BeneficiaryListFilters;
@@ -45,6 +53,8 @@ interface AdminApplicationsListProps {
 export function AdminApplicationsList({
   applications,
   districts,
+  divisions,
+  units,
   teamOptions,
   aidTypes,
   totalCount,
@@ -89,8 +99,11 @@ export function AdminApplicationsList({
         role="super_admin"
         filters={filters}
         districts={districts}
+        divisions={divisions}
+        units={units}
         teamOptions={teamOptions}
         aidTypes={aidTypes}
+        totalCount={totalCount}
         showStatusFilter
         defaultStatus="submitted"
         includeIdSort
@@ -132,7 +145,7 @@ export function AdminApplicationsList({
 
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <p className="text-xs font-medium text-emerald-700">
-                      {item.aid_type}
+                      {item.aidTypeLabel}
                     </p>
                     {item.enteredByAdmin && (
                       <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
@@ -145,15 +158,26 @@ export function AdminApplicationsList({
                   <div className="mt-2 space-y-1 text-xs text-slate-600">
                     <p className="flex items-center gap-1.5">
                       <Phone className="h-3.5 w-3.5 text-slate-400" />
-                      <span>{item.phone}</span>
+                      <span>{item.phone || "—"}</span>
                     </p>
                     <p className="flex items-center gap-1.5 truncate">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                       <span className="truncate">
                         {item.districtName
                           ? `${item.districtName} (${item.districtCode ?? ""})`
-                          : item.place}
+                          : item.place || "—"}
                         {item.teamCode ? ` · ${item.teamCode}` : ""}
+                      </span>
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {t.applications.divisionLabel}:{" "}
+                      <span className="font-medium text-slate-700">
+                        {item.divisionName || "—"}
+                      </span>
+                      {" · "}
+                      {t.applications.unitLabel}:{" "}
+                      <span className="font-medium text-slate-700">
+                        {item.unitName || "—"}
                       </span>
                     </p>
                     {item.creatorName && (

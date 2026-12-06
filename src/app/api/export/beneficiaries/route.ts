@@ -4,9 +4,20 @@ import {
   applyBeneficiaryFilters,
   parseBeneficiaryFilters,
 } from "@/lib/applications/filters";
+import {
+  loadDivisions,
+  loadEnteredByScopeIds,
+  loadUnits,
+} from "@/lib/applications/lookups";
 import { isMfaMandatoryForRole } from "@/lib/config/security";
 import { createClient } from "@/lib/supabase/server";
-import type { Beneficiary, District, UserRole } from "@/types/database";
+import type {
+  Beneficiary,
+  District,
+  Division,
+  Unit,
+  UserRole,
+} from "@/types/database";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,14 +84,25 @@ export async function GET(request: NextRequest) {
     defaultStatus: "all",
   });
 
-  const baseQuery = supabase.from("beneficiaries").select("*");
-  const filteredQuery = applyBeneficiaryFilters(baseQuery, filters, role).limit(
-    MAX_EXPORT_ROWS
+  const scopeIds = await loadEnteredByScopeIds(
+    supabase,
+    String(profile.id),
+    role
   );
 
-  const [rowsRes, districtsRes] = await Promise.all([
+  const baseQuery = supabase.from("beneficiaries").select("*");
+  const filteredQuery = applyBeneficiaryFilters(
+    baseQuery,
+    filters,
+    role,
+    scopeIds
+  ).limit(MAX_EXPORT_ROWS);
+
+  const [rowsRes, districtsRes, divisionsList, unitsList] = await Promise.all([
     filteredQuery,
     supabase.from("districts").select("id, name, code"),
+    loadDivisions(supabase),
+    loadUnits(supabase),
   ]);
 
   if (rowsRes.error) {
@@ -90,6 +112,12 @@ export async function GET(request: NextRequest) {
   const beneficiaries = (rowsRes.data as Beneficiary[]) ?? [];
   const districtMap = new Map<number, District>(
     ((districtsRes.data as District[]) ?? []).map((d) => [Number(d.id), d])
+  );
+  const divisionMap = new Map<number, Division>(
+    divisionsList.map((d) => [Number(d.id), d])
+  );
+  const unitMap = new Map<number, Unit>(
+    unitsList.map((u) => [Number(u.id), u])
   );
 
   const leaderIds = Array.from(
@@ -131,6 +159,8 @@ export async function GET(request: NextRequest) {
     { header: "Phone", key: "phone", width: 16 },
     { header: "Place", key: "place", width: 20 },
     { header: "District", key: "district", width: 22 },
+    { header: "Division", key: "division", width: 22 },
+    { header: "Unit", key: "unit", width: 22 },
     { header: "Team", key: "team", width: 22 },
     { header: "Aid Type", key: "aid_type", width: 20 },
     { header: "Status", key: "status", width: 14 },
@@ -145,11 +175,19 @@ export async function GET(request: NextRequest) {
       b.district_id != null
         ? districtMap.get(Number(b.district_id)) ?? null
         : null;
+    const division =
+      b.division_id != null
+        ? divisionMap.get(Number(b.division_id)) ?? null
+        : null;
+    const unit =
+      b.unit_id != null ? unitMap.get(Number(b.unit_id)) ?? null : null;
     const leader = b.team_leader_id
       ? leaderMap.get(String(b.team_leader_id)) ?? null
       : null;
 
     const districtLabel = dist ? `${dist.name} (${dist.code})` : "";
+    const divisionLabel = division ? division.name : "";
+    const unitLabel = unit ? unit.name : "";
     const teamLabel = leader
       ? leader.team_code
         ? `${leader.full_name} (${leader.team_code})`
@@ -172,6 +210,8 @@ export async function GET(request: NextRequest) {
       phone: sanitizeSpreadsheetCell(b.phone ?? ""),
       place: sanitizeSpreadsheetCell(b.place ?? ""),
       district: sanitizeSpreadsheetCell(districtLabel),
+      division: sanitizeSpreadsheetCell(divisionLabel),
+      unit: sanitizeSpreadsheetCell(unitLabel),
       team: sanitizeSpreadsheetCell(teamLabel),
       aid_type: sanitizeSpreadsheetCell(b.aid_type ?? ""),
       status: sanitizeSpreadsheetCell(b.status ?? ""),

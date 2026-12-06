@@ -10,49 +10,92 @@ import {
   CheckCircle2,
   CreditCard,
   Lock,
+  Plus,
   Save,
   Search,
   Send,
   ShieldCheck,
   User,
 } from "lucide-react";
-import { approveBeneficiaryAction } from "@/app/(app)/applications/[id]/actions";
+import {
+  addApplicationRemarkAction,
+  approveBeneficiaryAction,
+} from "@/app/(app)/applications/[id]/actions";
+import {
+  InlineAddAidTypeModal,
+  InlineAddDivisionModal,
+  InlineAddUnitModal,
+} from "@/components/applications/InlineLookupModals";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { findDuplicateBeneficiaries } from "@/lib/applications/duplicates";
+import { parsePositiveInt } from "@/lib/applications/filters";
+import {
+  buildAidTypeLabelMap,
+  getAidTypeDisplayName,
+  resolveAidTypeLabel,
+} from "@/lib/applications/lookups";
 import type { Translations } from "@/lib/i18n";
 import { compressImageToJpeg } from "@/lib/image/compressImage";
 import { createClient } from "@/lib/supabase/client";
 import type {
+  AidType,
   Beneficiary,
   BeneficiaryClientStatus,
   BeneficiaryStatus,
+  District,
+  Division,
   DuplicateMatchItem,
   TeamLeaderOption,
+  Unit,
+  UserRole,
 } from "@/types/database";
 
 type SaveActionMode = "draft" | "submitted" | "submit_and_approve";
 
+interface FieldErrors {
+  teamLeaderId?: string;
+  entryReason?: string;
+  fullName?: string;
+  phone?: string;
+  divisionId?: string;
+  unitId?: string;
+  aidType?: string;
+  dateOfBirth?: string;
+}
+
 interface ApplicationFormProps {
   userId: string;
+  currentRole: UserRole;
+  userDistrict?: District | null;
   initialData?: Beneficiary | null;
   initialSignedPhotoUrl?: string | null;
   readOnly?: boolean;
   isSuperAdmin?: boolean;
   teamLeaders?: TeamLeaderOption[];
+  initialDivisions?: Division[];
+  initialUnits?: Unit[];
+  initialAidTypes?: AidType[];
   enteredByAdmin?: boolean;
   canViewIdCard?: boolean;
   backHref?: string;
 }
 
-function normalizePhone(raw: unknown): string {
-  return String(raw ?? "")
-    .replace(/[\s\-()]/g, "")
-    .trim();
+function normalizeIndianMobile(raw: unknown): string {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return "";
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) {
+    return digits.slice(2);
+  }
+  if (digits.length === 11 && digits.startsWith("0")) {
+    return digits.slice(1);
+  }
+  return digits;
 }
 
-function isValidPhone(normalized: string): boolean {
-  return /^\+?\d{10,15}$/.test(normalized);
+function isValidIndianMobile(normalized: string): boolean {
+  return /^[6-9]\d{9}$/.test(normalized);
 }
 
 function formatLeaderLabel(leader: TeamLeaderOption): string {
@@ -82,23 +125,62 @@ function mapApplicationDbError(
   return msg || t.app.unexpectedError;
 }
 
+function FieldLabel({
+  htmlFor,
+  label,
+  required,
+  optionalTag,
+}: {
+  htmlFor?: string;
+  label: string;
+  required?: boolean;
+  optionalTag: string;
+}) {
+  return (
+    <label
+      htmlFor={htmlFor}
+      className="mb-1.5 block text-sm font-medium text-slate-700"
+    >
+      {label}{" "}
+      {required ? (
+        <span className="text-red-600" aria-hidden="true">
+          *
+        </span>
+      ) : (
+        <span className="text-xs font-normal text-slate-400">
+          {optionalTag}
+        </span>
+      )}
+    </label>
+  );
+}
+
 export function ApplicationForm({
   userId,
+  currentRole,
+  userDistrict = null,
   initialData = null,
   initialSignedPhotoUrl = null,
   readOnly = false,
   isSuperAdmin = false,
   teamLeaders = [],
+  initialDivisions = [],
+  initialUnits = [],
+  initialAidTypes = [],
   enteredByAdmin = false,
   canViewIdCard = false,
   backHref = "/applications",
 }: ApplicationFormProps) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const mapDbError = (message?: string | null) =>
     mapApplicationDbError(message, t);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const localObjectUrlRef = useRef<string | null>(null);
+
+  const canAddLookup =
+    currentRole === "super_admin" || currentRole === "team_leader";
+  const isNewCreation = !initialData;
 
   const [beneficiaryId, setBeneficiaryId] = useState<string | null>(
     initialData?.id ? String(initialData.id) : null
@@ -107,6 +189,22 @@ export function ApplicationForm({
     String(initialData?.team_leader_id ?? "")
   );
   const [leaderSearch, setLeaderSearch] = useState("");
+  const [entryReason, setEntryReason] = useState("");
+  const [entryReasonSaved, setEntryReasonSaved] = useState(Boolean(initialData));
+
+  const [divisions, setDivisions] = useState<Division[]>(initialDivisions);
+  const [units, setUnits] = useState<Unit[]>(initialUnits);
+  const [aidTypes, setAidTypes] = useState<AidType[]>(initialAidTypes);
+
+  const [divisionId, setDivisionId] = useState<string>(
+    initialData?.division_id != null ? String(initialData.division_id) : ""
+  );
+  const [divisionSearch, setDivisionSearch] = useState("");
+  const [unitId, setUnitId] = useState<string>(
+    initialData?.unit_id != null ? String(initialData.unit_id) : ""
+  );
+  const [unitSearch, setUnitSearch] = useState("");
+
   const [fullName, setFullName] = useState(
     String(initialData?.full_name ?? "")
   );
@@ -129,17 +227,32 @@ export function ApplicationForm({
   const [compressedBlob, setCompressedBlob] = useState<Blob | null>(null);
   const [compressingPhoto, setCompressingPhoto] = useState(false);
 
+  const [showAddDivisionModal, setShowAddDivisionModal] = useState(false);
+  const [showAddUnitModal, setShowAddUnitModal] = useState(false);
+  const [showAddAidTypeModal, setShowAddAidTypeModal] = useState(false);
+
+  const [showSubmitApproveDialog, setShowSubmitApproveDialog] = useState(false);
+  const [approvalRemarkInput, setApprovalRemarkInput] = useState("");
+
   const [savingAction, setSavingAction] = useState<SaveActionMode | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [lookupInfoMessage, setLookupInfoMessage] = useState<string | null>(
+    null
+  );
+
   const [duplicateMatches, setDuplicateMatches] = useState<
     DuplicateMatchItem[]
   >([]);
   const [pendingDuplicateAction, setPendingDuplicateAction] =
     useState<SaveActionMode | null>(null);
+  const [pendingApprovalRemark, setPendingApprovalRemark] = useState("");
+
   const [approvedInfo, setApprovedInfo] = useState<{
     id: string;
     idNumber: string;
+    remarkWarning?: string | null;
   } | null>(null);
   const [approvalFailedInfo, setApprovalFailedInfo] = useState<{
     id: string;
@@ -154,6 +267,44 @@ export function ApplicationForm({
     };
   }, []);
 
+  const selectedLeader = useMemo(
+    () =>
+      teamLeaders.find((l) => String(l.id) === String(teamLeaderId)) ?? null,
+    [teamLeaders, teamLeaderId]
+  );
+
+  const activeDistrictId: number | null = isSuperAdmin
+    ? selectedLeader?.district_id != null
+      ? Number(selectedLeader.district_id)
+      : initialData?.district_id != null
+        ? Number(initialData.district_id)
+        : null
+    : userDistrict?.id != null
+      ? Number(userDistrict.id)
+      : initialData?.district_id != null
+        ? Number(initialData.district_id)
+        : null;
+
+  const activeDistrictDisplay: string | null = useMemo(() => {
+    if (isSuperAdmin) {
+      if (selectedLeader) {
+        if (selectedLeader.district_name && selectedLeader.district_code) {
+          return `${selectedLeader.district_name} (${selectedLeader.district_code})`;
+        }
+        return (
+          selectedLeader.district_name ||
+          selectedLeader.district_code ||
+          t.dashboard.notAssigned
+        );
+      }
+      return null;
+    }
+    if (userDistrict) {
+      return `${userDistrict.name} (${userDistrict.code})`;
+    }
+    return t.dashboard.notAssigned;
+  }, [isSuperAdmin, selectedLeader, userDistrict, t.dashboard.notAssigned]);
+
   const filteredLeaders = useMemo(() => {
     const query = String(leaderSearch ?? "").trim().toLowerCase();
     if (!query) return teamLeaders;
@@ -164,6 +315,44 @@ export function ApplicationForm({
       );
     });
   }, [teamLeaders, leaderSearch, teamLeaderId]);
+
+  const filteredDivisions = useMemo(() => {
+    if (!activeDistrictId) return [];
+    const query = divisionSearch.trim().toLowerCase();
+    return divisions.filter((d) => {
+      if (Number(d.district_id) !== activeDistrictId) return false;
+      if (!query) return true;
+      return (
+        d.name.toLowerCase().includes(query) || String(d.id) === divisionId
+      );
+    });
+  }, [divisions, activeDistrictId, divisionSearch, divisionId]);
+
+  const parsedSelectedDivisionId = parsePositiveInt(divisionId);
+
+  const filteredUnits = useMemo(() => {
+    if (!parsedSelectedDivisionId) return [];
+    const query = unitSearch.trim().toLowerCase();
+    return units.filter((u) => {
+      if (Number(u.division_id) !== parsedSelectedDivisionId) return false;
+      if (!query) return true;
+      return u.name.toLowerCase().includes(query) || String(u.id) === unitId;
+    });
+  }, [units, parsedSelectedDivisionId, unitSearch, unitId]);
+
+  const aidTypeLabelMap = useMemo(
+    () => buildAidTypeLabelMap(aidTypes, locale),
+    [aidTypes, locale]
+  );
+
+  const aidTypeOptions = useMemo(() => {
+    const hasCurrent =
+      Boolean(aidType.trim()) &&
+      aidTypes.some(
+        (a) => a.name.trim().toLowerCase() === aidType.trim().toLowerCase()
+      );
+    return { list: aidTypes, includeFallback: Boolean(aidType.trim()) && !hasCurrent };
+  }, [aidTypes, aidType]);
 
   const currentStatus: BeneficiaryStatus = approvedInfo
     ? "approved"
@@ -177,6 +366,52 @@ export function ApplicationForm({
     !effectiveReadOnly &&
     teamLeaders.length === 0 &&
     !initialData?.team_leader_id;
+
+  const selectedDivisionName = useMemo(() => {
+    const parsed = parsePositiveInt(divisionId);
+    if (!parsed) return "—";
+    return divisions.find((d) => Number(d.id) === parsed)?.name ?? "—";
+  }, [divisions, divisionId]);
+
+  const selectedUnitName = useMemo(() => {
+    const parsed = parsePositiveInt(unitId);
+    if (!parsed) return "—";
+    return units.find((u) => Number(u.id) === parsed)?.name ?? "—";
+  }, [units, unitId]);
+
+  function clearFieldError(field: keyof FieldErrors) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const copy = { ...prev };
+      delete copy[field];
+      return copy;
+    });
+  }
+
+  function handleLeaderChange(nextLeaderId: string) {
+    const nextLeader =
+      teamLeaders.find((l) => String(l.id) === nextLeaderId) ?? null;
+    const nextDistrictId =
+      nextLeader?.district_id != null ? Number(nextLeader.district_id) : null;
+
+    setTeamLeaderId(nextLeaderId);
+    clearFieldError("teamLeaderId");
+
+    if (nextDistrictId !== activeDistrictId) {
+      setDivisionId("");
+      setDivisionSearch("");
+      setUnitId("");
+      setUnitSearch("");
+    }
+  }
+
+  function handleDivisionChange(nextDivId: string) {
+    setDivisionId(nextDivId);
+    setUnitId("");
+    setUnitSearch("");
+    clearFieldError("divisionId");
+    clearFieldError("unitId");
+  }
 
   async function handlePhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -207,89 +442,132 @@ export function ApplicationForm({
     }
   }
 
-  function validateForm(): {
+  function validateForm(mode: SaveActionMode): {
     ok: boolean;
     cleanPhone: string;
     cleanTeamLeaderId: string;
+    cleanEntryReason: string;
     payload?: {
       full_name: string;
-      guardian_name: string;
-      gender: string;
-      date_of_birth: string;
-      phone: string;
-      address: string;
-      place: string;
-      aid_type: string;
+      guardian_name: string | null;
+      gender: string | null;
+      date_of_birth: string | null;
+      phone: string | null;
+      address: string | null;
+      place: string | null;
+      division_id: number | null;
+      unit_id: number | null;
+      aid_type: string | null;
       notes: string | null;
     };
   } {
+    const errors: FieldErrors = {};
+
     const cleanTeamLeaderId = String(teamLeaderId ?? "").trim();
+    const cleanEntryReason = String(entryReason ?? "").trim();
     const cleanFullName = String(fullName ?? "").trim();
     const cleanGuardianName = String(guardianName ?? "").trim();
     const cleanGender = String(gender ?? "").trim();
     const cleanDob = String(dateOfBirth ?? "").trim();
-    const cleanPhone = normalizePhone(phone);
+    const normalizedPhone = normalizeIndianMobile(phone);
     const cleanAddress = String(address ?? "").trim();
     const cleanPlace = String(place ?? "").trim();
+    const parsedDivisionId = parsePositiveInt(divisionId);
+    const parsedUnitId = parsePositiveInt(unitId);
     const cleanAidType = String(aidType ?? "").trim();
     const cleanNotes = String(notes ?? "").trim();
 
     if (isSuperAdmin && !cleanTeamLeaderId) {
-      setError(t.applications.teamLeaderRequired);
-      return { ok: false, cleanPhone, cleanTeamLeaderId };
+      errors.teamLeaderId = t.applications.teamLeaderRequired;
     }
 
-    if (
-      !cleanFullName ||
-      !cleanGuardianName ||
-      !cleanGender ||
-      !cleanDob ||
-      !cleanPhone ||
-      !cleanAddress ||
-      !cleanPlace ||
-      !cleanAidType
-    ) {
-      setError(t.app.requiredField);
-      return { ok: false, cleanPhone, cleanTeamLeaderId };
+    if (isSuperAdmin && isNewCreation && !entryReasonSaved && !cleanEntryReason) {
+      errors.entryReason = t.applications.entryReasonRequired;
     }
 
-    if (cleanDob > todayIso) {
-      setError(t.applications.dobInvalid);
-      return { ok: false, cleanPhone, cleanTeamLeaderId };
+    if (!cleanFullName) {
+      errors.fullName = t.applications.fullNameRequired;
     }
 
-    if (!isValidPhone(cleanPhone)) {
-      setError(t.applications.phoneInvalid);
-      return { ok: false, cleanPhone, cleanTeamLeaderId };
+    if (cleanDob && cleanDob > todayIso) {
+      errors.dateOfBirth = t.applications.dobInvalid;
+    }
+
+    if (mode !== "draft") {
+      if (!normalizedPhone || !isValidIndianMobile(normalizedPhone)) {
+        errors.phone = t.applications.indianPhoneInvalid;
+      }
+      if (!parsedDivisionId) {
+        errors.divisionId = t.applications.divisionRequired;
+      }
+      if (!parsedUnitId) {
+        errors.unitId = t.applications.unitRequired;
+      }
+      if (!cleanAidType) {
+        errors.aidType = t.applications.aidTypeRequired;
+      }
+    }
+
+    setFieldErrors(errors);
+
+    if (Object.keys(errors).length > 0) {
+      const firstErr =
+        errors.teamLeaderId ||
+        errors.entryReason ||
+        errors.fullName ||
+        errors.phone ||
+        errors.divisionId ||
+        errors.unitId ||
+        errors.aidType ||
+        errors.dateOfBirth ||
+        t.app.requiredField;
+      setError(firstErr);
+      return {
+        ok: false,
+        cleanPhone: normalizedPhone,
+        cleanTeamLeaderId,
+        cleanEntryReason,
+      };
     }
 
     return {
       ok: true,
-      cleanPhone,
+      cleanPhone: normalizedPhone,
       cleanTeamLeaderId,
+      cleanEntryReason,
       payload: {
         full_name: cleanFullName,
-        guardian_name: cleanGuardianName,
-        gender: cleanGender,
-        date_of_birth: cleanDob,
-        phone: cleanPhone,
-        address: cleanAddress,
-        place: cleanPlace,
-        aid_type: cleanAidType,
+        guardian_name: cleanGuardianName || null,
+        gender: cleanGender || null,
+        date_of_birth: cleanDob || null,
+        phone: normalizedPhone || null,
+        address: cleanAddress || null,
+        place: cleanPlace || null,
+        division_id: parsedDivisionId,
+        unit_id: parsedUnitId,
+        aid_type: cleanAidType || null,
         notes: cleanNotes || null,
       },
     };
   }
 
-  async function handleSave(mode: SaveActionMode, confirmDuplicate = false) {
+  async function handleSave(
+    mode: SaveActionMode,
+    confirmDuplicate = false,
+    approvalRemarkOverride?: string
+  ) {
     if (effectiveReadOnly) return;
 
     setError(null);
     setSuccessMessage(null);
     setApprovalFailedInfo(null);
 
-    const validation = validateForm();
+    const validation = validateForm(mode);
     if (!validation.ok || !validation.payload) return;
+
+    const approvalRemarkText = String(
+      approvalRemarkOverride ?? pendingApprovalRemark ?? ""
+    ).trim();
 
     const targetStatus: BeneficiaryClientStatus =
       mode === "draft" ? "draft" : "submitted";
@@ -298,7 +576,6 @@ export function ApplicationForm({
     setSavingAction(mode);
 
     try {
-      // Check for potential duplicates (phone, name + DOB, name + place) before saving or submitting.
       if (!confirmDuplicate) {
         const matches = await findDuplicateBeneficiaries(supabase, {
           fullName: validation.payload.full_name,
@@ -310,6 +587,7 @@ export function ApplicationForm({
         if (matches.length > 0) {
           setDuplicateMatches(matches);
           setPendingDuplicateAction(mode);
+          setPendingApprovalRemark(approvalRemarkText);
           setSavingAction(null);
           return;
         }
@@ -322,8 +600,6 @@ export function ApplicationForm({
       const isNewRecord = !currentId;
 
       if (!currentId) {
-        // Always insert as draft first so storage policies allow photo upload under <id>/photo.jpg.
-        // Never send district_id; DB triggers set district_id (and created_by for super_admin).
         const insertPayload: Record<string, unknown> = {
           ...validation.payload,
           status: "draft" as BeneficiaryClientStatus,
@@ -364,6 +640,21 @@ export function ApplicationForm({
           setError(mapDbError(updateError.message));
           setSavingAction(null);
           return;
+        }
+      }
+
+      let remarkFailureMsg: string | null = null;
+
+      if (isSuperAdmin && !entryReasonSaved && validation.cleanEntryReason) {
+        const entryRes = await addApplicationRemarkAction({
+          beneficiaryId: currentId,
+          kind: "entry_reason",
+          remark: validation.cleanEntryReason,
+        });
+        if (entryRes.ok) {
+          setEntryReasonSaved(true);
+        } else {
+          remarkFailureMsg = entryRes.error || t.app.unexpectedError;
         }
       }
 
@@ -433,10 +724,24 @@ export function ApplicationForm({
           return;
         }
 
+        if (approvalRemarkText) {
+          const remRes = await addApplicationRemarkAction({
+            beneficiaryId: currentId,
+            kind: "approval_reason",
+            remark: approvalRemarkText,
+          });
+          if (!remRes.ok) {
+            remarkFailureMsg = remRes.error || t.app.unexpectedError;
+          }
+        }
+
         setApprovedInfo({
           id: currentId,
           idNumber: approveRes.idNumber ? String(approveRes.idNumber) : "",
+          remarkWarning: remarkFailureMsg,
         });
+        setPendingApprovalRemark("");
+        setApprovalRemarkInput("");
         setSavingAction(null);
         router.refresh();
         return;
@@ -463,8 +768,19 @@ export function ApplicationForm({
     }
   }
 
+  function handleOpenSubmitApprove() {
+    setError(null);
+    setSuccessMessage(null);
+    setApprovalFailedInfo(null);
+    const validation = validateForm("submit_and_approve");
+    if (!validation.ok) return;
+    setApprovalRemarkInput("");
+    setShowSubmitApproveDialog(true);
+  }
+
   return (
     <div className="space-y-5">
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
@@ -553,6 +869,16 @@ export function ApplicationForm({
               </p>
             </div>
           </div>
+
+          {approvedInfo.remarkWarning && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+              <span className="font-semibold">
+                {t.adminRemarks.remarkSaveFailedAfterApproval}{" "}
+              </span>
+              <span>{approvedInfo.remarkWarning}</span>
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-3">
             <Link
               href={`/applications/${approvedInfo.id}`}
@@ -622,6 +948,12 @@ export function ApplicationForm({
         </div>
       )}
 
+      {lookupInfoMessage && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-blue-800">
+          {lookupInfoMessage}
+        </div>
+      )}
+
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="space-y-5">
           {/* Team Leader Selector (super_admin only) */}
@@ -631,7 +963,8 @@ export function ApplicationForm({
                 htmlFor="app-team-leader"
                 className="block text-sm font-semibold text-slate-900"
               >
-                {t.applications.teamLeaderLabel}
+                {t.applications.teamLeaderLabel}{" "}
+                <span className="text-red-600">*</span>
               </label>
 
               {!effectiveReadOnly && teamLeaders.length > 5 && (
@@ -649,10 +982,9 @@ export function ApplicationForm({
 
               <select
                 id="app-team-leader"
-                required
                 disabled={effectiveReadOnly || teamLeaders.length === 0}
                 value={teamLeaderId}
-                onChange={(e) => setTeamLeaderId(e.target.value)}
+                onChange={(e) => handleLeaderChange(e.target.value)}
                 className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
               >
                 <option value="">{t.applications.teamLeaderSelect}</option>
@@ -662,6 +994,55 @@ export function ApplicationForm({
                   </option>
                 ))}
               </select>
+
+              {fieldErrors.teamLeaderId && (
+                <p className="text-xs font-medium text-red-600">
+                  {fieldErrors.teamLeaderId}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Read-only District (shows automatically once district is known) */}
+          {activeDistrictDisplay && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <p className="text-xs font-medium text-slate-500">
+                {t.dashboard.districtLabel}
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                {activeDistrictDisplay}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                {t.applications.districtReadOnlyHint}
+              </p>
+            </div>
+          )}
+
+          {/* super_admin required Entry Reason (create only) */}
+          {isSuperAdmin && isNewCreation && !effectiveReadOnly && (
+            <div>
+              <FieldLabel
+                htmlFor="app-entry-reason"
+                label={t.applications.entryReasonLabel}
+                required
+                optionalTag={t.applications.optionalTag}
+              />
+              <textarea
+                id="app-entry-reason"
+                rows={2}
+                value={entryReason}
+                onChange={(e) => {
+                  setEntryReason(e.target.value);
+                  clearFieldError("entryReason");
+                }}
+                placeholder={t.applications.entryReasonPlaceholder}
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+              />
+              {fieldErrors.entryReason && (
+                <p className="mt-1 text-xs font-medium text-red-600">
+                  {fieldErrors.entryReason}
+                </p>
+              )}
             </div>
           )}
 
@@ -682,7 +1063,10 @@ export function ApplicationForm({
 
             <div className="min-w-0 flex-1 space-y-2">
               <p className="text-sm font-semibold text-slate-900">
-                {t.applications.photoLabel}
+                {t.applications.photoLabel}{" "}
+                <span className="text-xs font-normal text-slate-400">
+                  {t.applications.optionalTag}
+                </span>
               </p>
               <p className="text-xs text-slate-500">
                 {t.applications.photoHint}
@@ -715,22 +1099,23 @@ export function ApplicationForm({
             </div>
           </div>
 
+          {/* Core Required + Optional Fields Grid */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label
+              <FieldLabel
                 htmlFor="app-full-name"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-              >
-                {t.applications.fullNameLabel}
-              </label>
+                label={t.applications.fullNameLabel}
+                required
+                optionalTag={t.applications.optionalTag}
+              />
               <input
                 id="app-full-name"
                 type="text"
-                required
                 disabled={effectiveReadOnly}
                 value={fullName}
                 onChange={(e) => {
                   setFullName(e.target.value);
+                  clearFieldError("fullName");
                   if (duplicateMatches.length > 0) {
                     setDuplicateMatches([]);
                     setPendingDuplicateAction(null);
@@ -739,19 +1124,266 @@ export function ApplicationForm({
                 placeholder={t.applications.fullNamePlaceholder}
                 className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
               />
+              {fieldErrors.fullName && (
+                <p className="mt-1 text-xs font-medium text-red-600">
+                  {fieldErrors.fullName}
+                </p>
+              )}
             </div>
 
             <div>
-              <label
+              <FieldLabel
+                htmlFor="app-phone"
+                label={t.applications.phoneLabel}
+                required
+                optionalTag={t.applications.optionalTag}
+              />
+              <input
+                id="app-phone"
+                type="tel"
+                inputMode="tel"
+                disabled={effectiveReadOnly}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  clearFieldError("phone");
+                  if (duplicateMatches.length > 0) {
+                    setDuplicateMatches([]);
+                    setPendingDuplicateAction(null);
+                  }
+                }}
+                placeholder={t.applications.phonePlaceholder}
+                className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
+              />
+              {fieldErrors.phone && (
+                <p className="mt-1 text-xs font-medium text-red-600">
+                  {fieldErrors.phone}
+                </p>
+              )}
+            </div>
+
+            {/* Division */}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <FieldLabel
+                  htmlFor="app-division"
+                  label={t.applications.divisionLabel}
+                  required
+                  optionalTag={t.applications.optionalTag}
+                />
+                {!effectiveReadOnly && canAddLookup && activeDistrictId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLookupInfoMessage(null);
+                      setShowAddDivisionModal(true);
+                    }}
+                    className="mb-1.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {t.applications.addDivisionButton.replace(/^\+\s*/, "")}
+                  </button>
+                )}
+              </div>
+
+              {effectiveReadOnly ? (
+                <div className="min-h-12 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-700">
+                  {selectedDivisionName}
+                </div>
+              ) : (
+                <>
+                  {!activeDistrictId ? (
+                    <p className="min-h-12 flex items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 text-xs text-slate-500">
+                      {t.applications.selectDistrictFirstHint}
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="search"
+                          value={divisionSearch}
+                          onChange={(e) => setDivisionSearch(e.target.value)}
+                          placeholder={t.applications.divisionSearchPlaceholder}
+                          className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 outline-none focus:border-emerald-600 focus:bg-white"
+                        />
+                      </div>
+                      <select
+                        id="app-division"
+                        value={divisionId}
+                        onChange={(e) => handleDivisionChange(e.target.value)}
+                        className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+                      >
+                        <option value="">
+                          {t.applications.divisionSelect}
+                        </option>
+                        {filteredDivisions.map((d) => (
+                          <option key={d.id} value={String(d.id)}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {fieldErrors.divisionId && (
+                <p className="text-xs font-medium text-red-600">
+                  {fieldErrors.divisionId}
+                </p>
+              )}
+            </div>
+
+            {/* Unit */}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <FieldLabel
+                  htmlFor="app-unit"
+                  label={t.applications.unitLabel}
+                  required
+                  optionalTag={t.applications.optionalTag}
+                />
+                {!effectiveReadOnly &&
+                  canAddLookup &&
+                  parsedSelectedDivisionId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLookupInfoMessage(null);
+                        setShowAddUnitModal(true);
+                      }}
+                      className="mb-1.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      {t.applications.addUnitButton.replace(/^\+\s*/, "")}
+                    </button>
+                  )}
+              </div>
+
+              {effectiveReadOnly ? (
+                <div className="min-h-12 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-700">
+                  {selectedUnitName}
+                </div>
+              ) : (
+                <>
+                  {!parsedSelectedDivisionId ? (
+                    <p className="min-h-12 flex items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 text-xs text-slate-500">
+                      {t.applications.selectDivisionFirstHint}
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="search"
+                          value={unitSearch}
+                          onChange={(e) => setUnitSearch(e.target.value)}
+                          placeholder={t.applications.unitSearchPlaceholder}
+                          className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 outline-none focus:border-emerald-600 focus:bg-white"
+                        />
+                      </div>
+                      <select
+                        id="app-unit"
+                        value={unitId}
+                        onChange={(e) => {
+                          setUnitId(e.target.value);
+                          clearFieldError("unitId");
+                        }}
+                        className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+                      >
+                        <option value="">{t.applications.unitSelect}</option>
+                        {filteredUnits.map((u) => (
+                          <option key={u.id} value={String(u.id)}>
+                            {u.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {fieldErrors.unitId && (
+                <p className="text-xs font-medium text-red-600">
+                  {fieldErrors.unitId}
+                </p>
+              )}
+            </div>
+
+            {!effectiveReadOnly && !canAddLookup && (
+              <p className="sm:col-span-2 text-xs text-slate-500">
+                {t.applications.askLeaderForDivisionUnitHint}
+              </p>
+            )}
+
+            {/* Aid Type */}
+            <div className="sm:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <FieldLabel
+                  htmlFor="app-aid-type"
+                  label={t.applications.aidTypeLabel}
+                  required
+                  optionalTag={t.applications.optionalTag}
+                />
+                {!effectiveReadOnly && canAddLookup && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLookupInfoMessage(null);
+                      setShowAddAidTypeModal(true);
+                    }}
+                    className="mb-1.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {t.applications.addAidTypeButton.replace(/^\+\s*/, "")}
+                  </button>
+                )}
+              </div>
+
+              {effectiveReadOnly ? (
+                <div className="min-h-12 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-4 text-base font-medium text-slate-800">
+                  {resolveAidTypeLabel(aidType, aidTypeLabelMap)}
+                </div>
+              ) : (
+                <select
+                  id="app-aid-type"
+                  value={aidType}
+                  onChange={(e) => {
+                    setAidType(e.target.value);
+                    clearFieldError("aidType");
+                  }}
+                  className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+                >
+                  <option value="">{t.applications.aidTypeSelect}</option>
+                  {aidTypeOptions.list.map((item) => (
+                    <option key={item.id} value={item.name}>
+                      {getAidTypeDisplayName(item, locale)}
+                    </option>
+                  ))}
+                  {aidTypeOptions.includeFallback && (
+                    <option value={aidType}>{aidType}</option>
+                  )}
+                </select>
+              )}
+
+              {fieldErrors.aidType && (
+                <p className="mt-1 text-xs font-medium text-red-600">
+                  {fieldErrors.aidType}
+                </p>
+              )}
+            </div>
+
+            {/* Optional Fields */}
+            <div>
+              <FieldLabel
                 htmlFor="app-guardian-name"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-              >
-                {t.applications.guardianNameLabel}
-              </label>
+                label={t.applications.guardianNameLabel}
+                optionalTag={t.applications.optionalTag}
+              />
               <input
                 id="app-guardian-name"
                 type="text"
-                required
                 disabled={effectiveReadOnly}
                 value={guardianName}
                 onChange={(e) => setGuardianName(e.target.value)}
@@ -761,15 +1393,13 @@ export function ApplicationForm({
             </div>
 
             <div>
-              <label
+              <FieldLabel
                 htmlFor="app-gender"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-              >
-                {t.applications.genderLabel}
-              </label>
+                label={t.applications.genderLabel}
+                optionalTag={t.applications.optionalTag}
+              />
               <select
                 id="app-gender"
-                required
                 disabled={effectiveReadOnly}
                 value={gender}
                 onChange={(e) => setGender(e.target.value)}
@@ -783,21 +1413,20 @@ export function ApplicationForm({
             </div>
 
             <div>
-              <label
+              <FieldLabel
                 htmlFor="app-dob"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-              >
-                {t.applications.dobLabel}
-              </label>
+                label={t.applications.dobLabel}
+                optionalTag={t.applications.optionalTag}
+              />
               <input
                 id="app-dob"
                 type="date"
-                required
                 max={todayIso}
                 disabled={effectiveReadOnly}
                 value={dateOfBirth}
                 onChange={(e) => {
                   setDateOfBirth(e.target.value);
+                  clearFieldError("dateOfBirth");
                   if (duplicateMatches.length > 0) {
                     setDuplicateMatches([]);
                     setPendingDuplicateAction(null);
@@ -805,45 +1434,22 @@ export function ApplicationForm({
                 }}
                 className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
               />
+              {fieldErrors.dateOfBirth && (
+                <p className="mt-1 text-xs font-medium text-red-600">
+                  {fieldErrors.dateOfBirth}
+                </p>
+              )}
             </div>
 
             <div>
-              <label
-                htmlFor="app-phone"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-              >
-                {t.applications.phoneLabel}
-              </label>
-              <input
-                id="app-phone"
-                type="tel"
-                inputMode="tel"
-                required
-                disabled={effectiveReadOnly}
-                value={phone}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  if (duplicateMatches.length > 0) {
-                    setDuplicateMatches([]);
-                    setPendingDuplicateAction(null);
-                  }
-                }}
-                placeholder={t.applications.phonePlaceholder}
-                className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
-              />
-            </div>
-
-            <div>
-              <label
+              <FieldLabel
                 htmlFor="app-place"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-              >
-                {t.applications.placeLabel}
-              </label>
+                label={t.applications.placeLabel}
+                optionalTag={t.applications.optionalTag}
+              />
               <input
                 id="app-place"
                 type="text"
-                required
                 disabled={effectiveReadOnly}
                 value={place}
                 onChange={(e) => {
@@ -860,16 +1466,14 @@ export function ApplicationForm({
           </div>
 
           <div>
-            <label
+            <FieldLabel
               htmlFor="app-address"
-              className="mb-1.5 block text-sm font-medium text-slate-700"
-            >
-              {t.applications.addressLabel}
-            </label>
+              label={t.applications.addressLabel}
+              optionalTag={t.applications.optionalTag}
+            />
             <textarea
               id="app-address"
               rows={3}
-              required
               disabled={effectiveReadOnly}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
@@ -879,52 +1483,11 @@ export function ApplicationForm({
           </div>
 
           <div>
-            <label
-              htmlFor="app-aid-type"
-              className="mb-1.5 block text-sm font-medium text-slate-700"
-            >
-              {t.applications.aidTypeLabel}
-            </label>
-            <input
-              id="app-aid-type"
-              type="text"
-              required
-              disabled={effectiveReadOnly}
-              value={aidType}
-              onChange={(e) => setAidType(e.target.value)}
-              placeholder={t.applications.aidTypePlaceholder}
-              className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-600"
-            />
-            {!effectiveReadOnly && (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {t.applications.aidTypePresets.map((preset) => {
-                  const active = aidType === preset;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setAidType(preset)}
-                      className={`min-h-9 rounded-full border px-3 text-xs font-medium transition ${
-                        active
-                          ? "border-emerald-600 bg-emerald-50 text-emerald-700"
-                          : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label
+            <FieldLabel
               htmlFor="app-notes"
-              className="mb-1.5 block text-sm font-medium text-slate-700"
-            >
-              {t.applications.notesLabel}
-            </label>
+              label={t.applications.notesLabel}
+              optionalTag={t.applications.optionalTag}
+            />
             <textarea
               id="app-notes"
               rows={3}
@@ -988,7 +1551,11 @@ export function ApplicationForm({
                 <button
                   type="button"
                   onClick={() =>
-                    handleSave(pendingDuplicateAction ?? "submitted", true)
+                    handleSave(
+                      pendingDuplicateAction ?? "submitted",
+                      true,
+                      pendingApprovalRemark
+                    )
                   }
                   disabled={savingAction !== null}
                   className="min-h-11 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-60"
@@ -1061,7 +1628,7 @@ export function ApplicationForm({
               {isSuperAdmin && (
                 <button
                   type="button"
-                  onClick={() => handleSave("submit_and_approve")}
+                  onClick={handleOpenSubmitApprove}
                   disabled={
                     savingAction !== null ||
                     compressingPhoto ||
@@ -1079,6 +1646,118 @@ export function ApplicationForm({
           )}
         </div>
       </div>
+
+      {/* Inline Add Lookup Modals */}
+      {showAddDivisionModal && activeDistrictId && (
+        <InlineAddDivisionModal
+          districtId={activeDistrictId}
+          existingDivisions={divisions}
+          onClose={() => setShowAddDivisionModal(false)}
+          onSelected={(div, infoMsg) => {
+            setDivisions((prev) => {
+              if (prev.some((d) => Number(d.id) === Number(div.id))) return prev;
+              return [...prev, div].sort((a, b) => a.name.localeCompare(b.name));
+            });
+            handleDivisionChange(String(div.id));
+            setLookupInfoMessage(infoMsg ?? null);
+            setShowAddDivisionModal(false);
+          }}
+        />
+      )}
+
+      {showAddUnitModal && parsedSelectedDivisionId && (
+        <InlineAddUnitModal
+          divisionId={parsedSelectedDivisionId}
+          existingUnits={units}
+          onClose={() => setShowAddUnitModal(false)}
+          onSelected={(u, infoMsg) => {
+            setUnits((prev) => {
+              if (prev.some((x) => Number(x.id) === Number(u.id))) return prev;
+              return [...prev, u].sort((a, b) => a.name.localeCompare(b.name));
+            });
+            setUnitId(String(u.id));
+            clearFieldError("unitId");
+            setLookupInfoMessage(infoMsg ?? null);
+            setShowAddUnitModal(false);
+          }}
+        />
+      )}
+
+      {showAddAidTypeModal && (
+        <InlineAddAidTypeModal
+          existingAidTypes={aidTypes}
+          onClose={() => setShowAddAidTypeModal(false)}
+          onSelected={(item, infoMsg) => {
+            setAidTypes((prev) => {
+              if (prev.some((a) => Number(a.id) === Number(item.id))) return prev;
+              return [...prev, item].sort(
+                (a, b) => Number(a.sort_order) - Number(b.sort_order)
+              );
+            });
+            setAidType(item.name);
+            clearFieldError("aidType");
+            setLookupInfoMessage(infoMsg ?? null);
+            setShowAddAidTypeModal(false);
+          }}
+        />
+      )}
+
+      {/* Super Admin Submit & Approve Confirmation Modal (optional Approval Remark) */}
+      {showSubmitApproveDialog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900">
+              {t.applications.confirmSubmitApproveTitle}
+            </h3>
+            <p className="text-sm text-slate-600">
+              {t.applications.confirmSubmitApproveBody}
+            </p>
+
+            <div>
+              <label
+                htmlFor="submit-approve-remark"
+                className="mb-1.5 block text-xs font-medium text-slate-700"
+              >
+                {t.adminRemarks.approvalRemarkLabel}
+              </label>
+              <textarea
+                id="submit-approve-remark"
+                rows={3}
+                value={approvalRemarkInput}
+                onChange={(e) => setApprovalRemarkInput(e.target.value)}
+                placeholder={t.adminRemarks.approvalRemarkPlaceholder}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSubmitApproveDialog(false)}
+                className="min-h-10 rounded-xl border border-slate-300 px-4 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t.app.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={savingAction !== null}
+                onClick={() => {
+                  const remark = approvalRemarkInput;
+                  setShowSubmitApproveDialog(false);
+                  handleSave("submit_and_approve", false, remark);
+                }}
+                className="min-h-10 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+              >
+                {t.applications.submitAndApproveButton}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

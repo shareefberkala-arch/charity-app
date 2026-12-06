@@ -17,16 +17,16 @@ export async function findDuplicateBeneficiaries(
   supabase: SupabaseClient,
   input: {
     fullName: string;
-    dateOfBirth: string;
-    phone: string;
-    place: string;
+    dateOfBirth?: string | null;
+    phone?: string | null;
+    place?: string | null;
     excludeId?: string | null;
   }
 ): Promise<DuplicateMatchItem[]> {
   const cleanName = escapeIlikeExact(input.fullName);
   const cleanDob = String(input.dateOfBirth ?? "").trim();
   const cleanPhone = String(input.phone ?? "").trim();
-  const cleanPlace = escapeIlikeExact(input.place);
+  const cleanPlace = escapeIlikeExact(String(input.place ?? ""));
   const excludeId = input.excludeId ? String(input.excludeId).trim() : null;
 
   const runPhoneQuery = async () => {

@@ -15,6 +15,10 @@ const VALID_TABLES = new Set([
   "profiles",
   "districts",
   "aid_records",
+  "divisions",
+  "units",
+  "aid_types",
+  "application_remarks",
 ]);
 const VALID_ACTIONS = new Set(["all", "INSERT", "UPDATE", "DELETE"]);
 const UUID_REGEX =

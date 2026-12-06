@@ -31,24 +31,64 @@ export interface Profile {
   leader?: Pick<Profile, "id" | "full_name" | "team_code"> | null;
 }
 
+export interface Division {
+  id: number;
+  district_id: number;
+  name: string;
+  created_at?: string;
+}
+
+export interface Unit {
+  id: number;
+  division_id: number;
+  name: string;
+  created_at?: string;
+}
+
+export interface AidType {
+  id: number;
+  name: string;
+  name_ml: string | null;
+  name_kn: string | null;
+  is_active: boolean;
+  sort_order: number;
+  created_at?: string;
+}
+
+export type ApplicationRemarkKind =
+  | "entry_reason"
+  | "approval_reason"
+  | "note";
+
+export interface ApplicationRemark {
+  id: string;
+  beneficiary_id: string;
+  kind: ApplicationRemarkKind;
+  remark: string;
+  created_by: string | null;
+  created_at: string;
+  created_by_name?: string | null;
+}
+
 export interface TeamLeaderOption {
   id: string;
   full_name: string;
   team_code: string | null;
   district_id: number | null;
+  district_name: string | null;
   district_code: string | null;
 }
 
 export interface Beneficiary {
   id: string;
   full_name: string;
-  guardian_name: string;
-  gender: string;
-  date_of_birth: string;
-  phone: string;
-  address: string;
-  place: string;
-  aid_type: string;
+  guardian_name: string | null;
+  gender: string | null;
+  date_of_birth: string | null;
+  phone: string | null;
+  address: string | null;
+  place: string | null;
+  aid_type: string | null;
   notes: string | null;
   photo_path: string | null;
   status: BeneficiaryStatus;
@@ -56,6 +96,8 @@ export interface Beneficiary {
   id_number?: string | null;
   verify_token?: string | null;
   district_id: number | null;
+  division_id: number | null;
+  unit_id: number | null;
   team_leader_id: string | null;
   created_by: string;
   submitted_at?: string | null;

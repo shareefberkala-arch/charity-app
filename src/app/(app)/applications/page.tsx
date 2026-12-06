@@ -6,29 +6,45 @@ import {
   ApplicationsList,
   type BeneficiaryListItem,
 } from "@/components/applications/ApplicationsList";
+import type { AidTypeFilterOption } from "@/components/applications/BeneficiaryFilterBar";
 import {
   APPLICATIONS_PAGE_SIZE,
   applyBeneficiaryFilters,
   parseBeneficiaryFilters,
   type FilterTeamOption,
 } from "@/lib/applications/filters";
+import {
+  buildAidTypeLabelMap,
+  getAidTypeDisplayName,
+  loadAidTypes,
+  loadDivisions,
+  loadEnteredByScopeIds,
+  loadUnits,
+  resolveAidTypeLabel,
+} from "@/lib/applications/lookups";
 import { getCurrentUserProfile } from "@/lib/auth/session";
-import { getServerTranslations } from "@/lib/i18n/server";
+import { getServerLocale } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
-import type { Beneficiary, District, Profile } from "@/types/database";
+import type {
+  Beneficiary,
+  District,
+  Division,
+  Profile,
+  Unit,
+} from "@/types/database";
 
 const LIST_BENEFICIARY_SELECT =
-  "id, full_name, phone, place, aid_type, photo_path, status, review_note, id_number, district_id, team_leader_id, created_by, created_at";
+  "id, full_name, phone, place, aid_type, division_id, unit_id, photo_path, status, review_note, id_number, district_id, team_leader_id, created_by, created_at";
 
 export default async function ApplicationsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [auth, rawParams, { t }] = await Promise.all([
+  const [auth, rawParams, locale] = await Promise.all([
     getCurrentUserProfile(),
     searchParams,
-    getServerTranslations(),
+    getServerLocale(),
   ]);
   const { profile } = auth;
   if (!profile) return null;
@@ -41,6 +57,12 @@ export default async function ApplicationsPage({
     defaultStatus: isSuperAdmin ? "submitted" : "all",
   });
 
+  const scopeIds = await loadEnteredByScopeIds(
+    supabase,
+    String(profile.id),
+    profile.role
+  );
+
   const from = (filters.page - 1) * APPLICATIONS_PAGE_SIZE;
   const to = from + APPLICATIONS_PAGE_SIZE - 1;
 
@@ -50,47 +72,78 @@ export default async function ApplicationsPage({
   const filteredQuery = applyBeneficiaryFilters(
     baseQuery,
     filters,
-    profile.role
+    profile.role,
+    scopeIds
   ).range(from, to);
 
-  const [districtsResult, applicationsResult, teamFilterSource, aidTypesRes] =
-    await Promise.all([
-      isSuperAdmin
-        ? supabase
-            .from("districts")
-            .select("id, name, code")
-            .order("name", { ascending: true })
-        : Promise.resolve({ data: [] as District[] }),
-      filteredQuery,
-      isSuperAdmin
+  const [
+    districtsResult,
+    applicationsResult,
+    teamFilterSource,
+    aidTypesRes,
+    divisionsList,
+    unitsList,
+    aidTypesMaster,
+  ] = await Promise.all([
+    isSuperAdmin
+      ? supabase
+          .from("districts")
+          .select("id, name, code")
+          .order("name", { ascending: true })
+      : Promise.resolve({ data: [] as District[] }),
+    filteredQuery,
+    isSuperAdmin
+      ? supabase
+          .from("profiles")
+          .select("id, full_name, team_code, district:districts(id, name, code)")
+          .eq("role", "team_leader")
+          .order("full_name", { ascending: true })
+      : isLeader
         ? supabase
             .from("profiles")
-            .select(
-              "id, full_name, team_code, district:districts(id, name, code)"
-            )
-            .eq("role", "team_leader")
+            .select("id, full_name")
+            .or(`id.eq.${profile.id},leader_id.eq.${profile.id}`)
             .order("full_name", { ascending: true })
-        : isLeader
-          ? supabase
-              .from("profiles")
-              .select("id, full_name")
-              .or(`id.eq.${profile.id},leader_id.eq.${profile.id}`)
-              .order("full_name", { ascending: true })
-          : Promise.resolve({ data: [] as Profile[] }),
-      supabase.from("beneficiaries").select("aid_type").limit(1000),
-    ]);
+        : Promise.resolve({ data: [] as Profile[] }),
+    supabase.from("beneficiaries").select("aid_type").limit(1000),
+    loadDivisions(supabase),
+    loadUnits(supabase),
+    loadAidTypes(supabase, { activeOnly: false }),
+  ]);
 
-  const districts = (districtsResult.data as District[]) ?? [];
+  const districts = ((districtsResult.data as District[]) ?? []).map((d) => ({
+    ...d,
+    id: Number(d.id),
+  }));
   const districtMap = new Map<number, District>(
     districts.map((d) => [Number(d.id), d])
   );
+  const divisionMap = new Map<number, Division>(
+    divisionsList.map((d) => [Number(d.id), d])
+  );
+  const unitMap = new Map<number, Unit>(
+    unitsList.map((u) => [Number(u.id), u])
+  );
 
-  const aidTypesSet = new Set<string>(t.applications.aidTypePresets);
+  const aidLabelMap = buildAidTypeLabelMap(aidTypesMaster, locale);
+  const aidOptionByLower = new Map<string, AidTypeFilterOption>();
+  for (const item of aidTypesMaster) {
+    const key = item.name.trim().toLowerCase();
+    if (!key) continue;
+    aidOptionByLower.set(key, {
+      value: item.name,
+      label: getAidTypeDisplayName(item, locale),
+    });
+  }
   for (const row of aidTypesRes.data ?? []) {
     const val = String(row.aid_type ?? "").trim();
-    if (val) aidTypesSet.add(val);
+    if (!val) continue;
+    const key = val.toLowerCase();
+    if (!aidOptionByLower.has(key)) {
+      aidOptionByLower.set(key, { value: val, label: val });
+    }
   }
-  const aidTypes = Array.from(aidTypesSet).sort((a, b) => a.localeCompare(b));
+  const aidTypes: AidTypeFilterOption[] = Array.from(aidOptionByLower.values());
 
   const teamOptions: FilterTeamOption[] = (
     (teamFilterSource.data as unknown as Profile[]) ?? []
@@ -172,12 +225,20 @@ export default async function ApplicationsPage({
     });
   }
 
+  const adminIdSet = new Set(scopeIds.adminIds);
+
   if (isSuperAdmin) {
     const adminItems: AdminApplicationListItem[] = beneficiaries.map((item) => {
       const dist =
         item.district_id != null
           ? districtMap.get(Number(item.district_id)) ?? null
           : null;
+      const division =
+        item.division_id != null
+          ? divisionMap.get(Number(item.division_id)) ?? null
+          : null;
+      const unit =
+        item.unit_id != null ? unitMap.get(Number(item.unit_id)) ?? null : null;
       const creator = item.created_by
         ? profileMap.get(String(item.created_by)) ?? null
         : null;
@@ -192,11 +253,13 @@ export default async function ApplicationsPage({
           : null,
         districtName: dist?.name ?? null,
         districtCode: dist?.code ?? null,
+        divisionName: division?.name ?? null,
+        unitName: unit?.name ?? null,
+        aidTypeLabel: resolveAidTypeLabel(item.aid_type, aidLabelMap),
         creatorName: creator?.full_name ?? null,
         teamCode: leader?.team_code ?? null,
         enteredByAdmin:
-          Boolean(item.created_by) &&
-          String(item.created_by) === String(profile.id),
+          Boolean(item.created_by) && adminIdSet.has(String(item.created_by)),
       };
     });
 
@@ -204,6 +267,8 @@ export default async function ApplicationsPage({
       <AdminApplicationsList
         applications={adminItems}
         districts={districts}
+        divisions={divisionsList}
+        units={unitsList}
         teamOptions={teamOptions}
         aidTypes={aidTypes}
         totalCount={count}
@@ -213,20 +278,34 @@ export default async function ApplicationsPage({
     );
   }
 
-  const listItems: BeneficiaryListItem[] = beneficiaries.map((item) => ({
-    ...item,
-    signedPhotoUrl: item.photo_path
-      ? signedUrlMap.get(item.photo_path) ?? null
-      : null,
-    creatorName: item.created_by
-      ? profileMap.get(String(item.created_by))?.full_name ?? null
-      : null,
-  }));
+  const listItems: BeneficiaryListItem[] = beneficiaries.map((item) => {
+    const division =
+      item.division_id != null
+        ? divisionMap.get(Number(item.division_id)) ?? null
+        : null;
+    const unit =
+      item.unit_id != null ? unitMap.get(Number(item.unit_id)) ?? null : null;
+    return {
+      ...item,
+      signedPhotoUrl: item.photo_path
+        ? signedUrlMap.get(item.photo_path) ?? null
+        : null,
+      divisionName: division?.name ?? null,
+      unitName: unit?.name ?? null,
+      aidTypeLabel: resolveAidTypeLabel(item.aid_type, aidLabelMap),
+      creatorName: item.created_by
+        ? profileMap.get(String(item.created_by))?.full_name ?? null
+        : null,
+    };
+  });
 
   return (
     <ApplicationsList
       applications={listItems}
       role={profile.role}
+      fixedDistrictId={profile.district_id ?? null}
+      divisions={divisionsList}
+      units={unitsList}
       teamOptions={teamOptions}
       aidTypes={aidTypes}
       totalCount={count}

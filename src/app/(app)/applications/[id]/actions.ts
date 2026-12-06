@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { type Translations } from "@/lib/i18n";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
-import type { AidRecordItem } from "@/types/database";
+import type {
+  AidRecordItem,
+  ApplicationRemark,
+  ApplicationRemarkKind,
+} from "@/types/database";
 
 export interface ApproveResult {
   ok: boolean;
@@ -250,6 +254,86 @@ export async function addAidRecordAction(
       given_by_name: String(callerProfile.full_name ?? ""),
       created_at:
         insertedRow.created_at != null ? String(insertedRow.created_at) : undefined,
+    },
+  };
+}
+
+export interface AddApplicationRemarkResult {
+  ok: boolean;
+  remark?: ApplicationRemark;
+  error?: string;
+}
+
+export async function addApplicationRemarkAction(input: {
+  beneficiaryId: string;
+  kind: ApplicationRemarkKind;
+  remark: string;
+}): Promise<AddApplicationRemarkResult> {
+  const { t } = await getServerTranslations();
+  const { supabase, error: authError } = await assertSuperAdmin(t);
+  if (authError) return { ok: false, error: authError };
+
+  const beneficiaryId = String(input.beneficiaryId ?? "").trim();
+  const kind = input.kind;
+  const cleanRemark = String(input.remark ?? "").trim();
+
+  if (
+    !beneficiaryId ||
+    !cleanRemark ||
+    (kind !== "entry_reason" &&
+      kind !== "approval_reason" &&
+      kind !== "note")
+  ) {
+    return { ok: false, error: t.app.requiredField };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false, error: t.app.unexpectedError };
+  }
+
+  const [{ data: inserted, error: insertError }, { data: authorProfile }] =
+    await Promise.all([
+      supabase
+        .from("application_remarks")
+        .insert({
+          beneficiary_id: beneficiaryId,
+          kind,
+          remark: cleanRemark,
+          created_by: String(user.id),
+        })
+        .select("id, beneficiary_id, kind, remark, created_by, created_at")
+        .single(),
+      supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", user.id)
+        .maybeSingle(),
+    ]);
+
+  if (insertError || !inserted) {
+    return {
+      ok: false,
+      error: insertError?.message || t.app.unexpectedError,
+    };
+  }
+
+  revalidatePath(`/applications/${beneficiaryId}`);
+
+  return {
+    ok: true,
+    remark: {
+      id: String(inserted.id),
+      beneficiary_id: String(inserted.beneficiary_id),
+      kind: String(inserted.kind) as ApplicationRemarkKind,
+      remark: String(inserted.remark ?? cleanRemark),
+      created_by: inserted.created_by ? String(inserted.created_by) : String(user.id),
+      created_at: String(inserted.created_at ?? new Date().toISOString()),
+      created_by_name: authorProfile?.full_name
+        ? String(authorProfile.full_name)
+        : null,
     },
   };
 }

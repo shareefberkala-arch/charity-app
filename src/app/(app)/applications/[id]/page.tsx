@@ -4,10 +4,21 @@ import { AidHistorySection } from "@/components/applications/AidHistorySection";
 import { ApplicationForm } from "@/components/applications/ApplicationForm";
 import { findDuplicateBeneficiaries } from "@/lib/applications/duplicates";
 import { getActiveTeamLeaders } from "@/lib/applications/leaders";
+import {
+  buildAidTypeLabelMap,
+  loadAidTypes,
+  loadDivisions,
+  loadUnits,
+  resolveAidTypeLabel,
+} from "@/lib/applications/lookups";
+import { parsePositiveInt } from "@/lib/applications/filters";
 import { requireRole } from "@/lib/auth/session";
+import { getServerLocale } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type {
   AidRecordItem,
+  ApplicationRemark,
+  ApplicationRemarkKind,
   Beneficiary,
   District,
   Profile,
@@ -73,10 +84,11 @@ export default async function ApplicationDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ edit?: string }>;
 }) {
-  const [profile, { id }, { edit }] = await Promise.all([
+  const [profile, { id }, { edit }, locale] = await Promise.all([
     requireRole(["super_admin", "team_member", "team_leader"]),
     params,
     searchParams,
+    getServerLocale(),
   ]);
 
   const supabase = await createClient();
@@ -121,18 +133,27 @@ export default async function ApplicationDetailPage({
         edit === "1");
 
     if (openInEditForm) {
-      const [signedPhotoResult, teamLeaders] = await Promise.all([
-        signedPhotoPromise,
-        getActiveTeamLeaders(supabase),
-      ]);
+      const [signedPhotoResult, teamLeaders, divisions, units, aidTypes] =
+        await Promise.all([
+          signedPhotoPromise,
+          getActiveTeamLeaders(supabase),
+          loadDivisions(supabase),
+          loadUnits(supabase),
+          loadAidTypes(supabase, { activeOnly: true }),
+        ]);
 
       return (
         <ApplicationForm
           userId={String(profile.id)}
+          currentRole={profile.role}
+          userDistrict={profile.district ?? null}
           initialData={beneficiary}
           initialSignedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
           isSuperAdmin
           teamLeaders={teamLeaders}
+          initialDivisions={divisions}
+          initialUnits={units}
+          initialAidTypes={aidTypes}
           enteredByAdmin={enteredByAdmin}
           backHref={
             beneficiary.status === "submitted"
@@ -143,27 +164,17 @@ export default async function ApplicationDetailPage({
       );
     }
 
-    const districtIdNum =
-      beneficiary.district_id != null ? Number(beneficiary.district_id) : null;
-    const validDistrictId =
-      districtIdNum != null &&
-      Number.isInteger(districtIdNum) &&
-      districtIdNum > 0
-        ? districtIdNum
-        : null;
-
-    const relatedProfileIds = Array.from(
-      new Set(
-        [beneficiary.created_by, beneficiary.team_leader_id]
-          .filter((val): val is string => Boolean(val))
-          .map((val) => String(val))
-      )
-    );
+    const validDistrictId = parsePositiveInt(beneficiary.district_id);
+    const validDivisionId = parsePositiveInt(beneficiary.division_id);
+    const validUnitId = parsePositiveInt(beneficiary.unit_id);
 
     const [
       signedPhotoResult,
       districtResult,
-      profilesResult,
+      divisionResult,
+      unitResult,
+      aidTypes,
+      remarksResult,
       aidRecords,
       possibleDuplicates,
     ] = await Promise.all([
@@ -175,26 +186,61 @@ export default async function ApplicationDetailPage({
             .eq("id", validDistrictId)
             .maybeSingle()
         : Promise.resolve({ data: null }),
-      relatedProfileIds.length > 0
+      validDivisionId
         ? supabase
+            .from("divisions")
+            .select("id, name")
+            .eq("id", validDivisionId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      validUnitId
+        ? supabase
+            .from("units")
+            .select("id, name")
+            .eq("id", validUnitId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      loadAidTypes(supabase, { activeOnly: false }),
+      supabase
+        .from("application_remarks")
+        .select("id, beneficiary_id, kind, remark, created_by, created_at")
+        .eq("beneficiary_id", String(beneficiary.id))
+        .order("created_at", { ascending: false }),
+      aidHistoryPromise,
+      findDuplicateBeneficiaries(supabase, {
+        fullName: String(beneficiary.full_name ?? ""),
+        dateOfBirth: beneficiary.date_of_birth ?? null,
+        phone: beneficiary.phone ?? null,
+        place: beneficiary.place ?? null,
+        excludeId: String(beneficiary.id),
+      }),
+    ]);
+
+    const rawRemarks = remarksResult.data ?? [];
+    const relatedProfileIds = Array.from(
+      new Set(
+        [
+          beneficiary.created_by,
+          beneficiary.team_leader_id,
+          ...rawRemarks.map((r) => r.created_by),
+        ]
+          .filter((val): val is string => Boolean(val))
+          .map((val) => String(val))
+      )
+    );
+
+    const profilesResult =
+      relatedProfileIds.length > 0
+        ? await supabase
             .from("profiles")
             .select("id, full_name, phone, email, team_code")
             .in("id", relatedProfileIds)
-        : Promise.resolve({
+        : {
             data: [] as Pick<
               Profile,
               "id" | "full_name" | "phone" | "email" | "team_code"
             >[],
-          }),
-      aidHistoryPromise,
-      findDuplicateBeneficiaries(supabase, {
-        fullName: String(beneficiary.full_name ?? ""),
-        dateOfBirth: String(beneficiary.date_of_birth ?? ""),
-        phone: String(beneficiary.phone ?? ""),
-        place: String(beneficiary.place ?? ""),
-        excludeId: String(beneficiary.id),
-      }),
-    ]);
+          };
 
     const profileMap = new Map(
       (profilesResult.data ?? []).map((p) => [String(p.id), p])
@@ -207,12 +253,39 @@ export default async function ApplicationDetailPage({
       ? profileMap.get(String(beneficiary.team_leader_id)) ?? null
       : null;
 
+    const remarks: ApplicationRemark[] = rawRemarks.map((r) => {
+      const authorId = r.created_by ? String(r.created_by) : null;
+      return {
+        id: String(r.id),
+        beneficiary_id: String(r.beneficiary_id),
+        kind: String(r.kind) as ApplicationRemarkKind,
+        remark: String(r.remark ?? ""),
+        created_by: authorId,
+        created_at: String(r.created_at ?? ""),
+        created_by_name: authorId
+          ? profileMap.get(authorId)?.full_name ?? null
+          : null,
+      };
+    });
+
+    const aidLabelMap = buildAidTypeLabelMap(aidTypes, locale);
+    const aidTypeLabel = beneficiary.aid_type
+      ? resolveAidTypeLabel(beneficiary.aid_type, aidLabelMap)
+      : null;
+
     return (
       <div className="space-y-6">
         <AdminApplicationReview
           beneficiary={beneficiary}
           signedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
           district={(districtResult.data as District | null) ?? null}
+          divisionName={
+            divisionResult.data?.name ? String(divisionResult.data.name) : null
+          }
+          unitName={
+            unitResult.data?.name ? String(unitResult.data.name) : null
+          }
+          aidTypeLabel={aidTypeLabel}
           creator={
             creatorRow
               ? {
@@ -235,6 +308,7 @@ export default async function ApplicationDetailPage({
           enteredByAdmin={enteredByAdmin}
           canEdit={canEditAsAdmin}
           possibleDuplicates={possibleDuplicates}
+          initialRemarks={remarks}
         />
 
         {isApproved && (
@@ -249,19 +323,29 @@ export default async function ApplicationDetailPage({
     );
   }
 
-  const [signedPhotoResult, aidRecords] = await Promise.all([
-    signedPhotoPromise,
-    aidHistoryPromise,
-  ]);
   const isEditable =
     beneficiary.status === "draft" || beneficiary.status === "returned";
+
+  const [signedPhotoResult, aidRecords, divisions, units, aidTypes] =
+    await Promise.all([
+      signedPhotoPromise,
+      aidHistoryPromise,
+      loadDivisions(supabase),
+      loadUnits(supabase),
+      loadAidTypes(supabase, { activeOnly: isEditable }),
+    ]);
 
   return (
     <div className="space-y-6">
       <ApplicationForm
         userId={String(profile.id)}
+        currentRole={profile.role}
+        userDistrict={profile.district ?? null}
         initialData={beneficiary}
         initialSignedPhotoUrl={signedPhotoResult.data?.signedUrl ?? null}
+        initialDivisions={divisions}
+        initialUnits={units}
+        initialAidTypes={aidTypes}
         readOnly={!isEditable}
         canViewIdCard={profile.role === "team_leader" && isApproved}
       />

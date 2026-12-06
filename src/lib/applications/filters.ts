@@ -11,11 +11,16 @@ export type BeneficiarySortOption =
   | "id_asc"
   | "id_desc";
 
+export type EnteredByFilterOption = "all" | "admin" | "team";
+
 export interface BeneficiaryListFilters {
   status: string;
   district: string;
+  division: string;
+  unit: string;
   team: string;
   aidType: string;
+  enteredBy: EnteredByFilterOption;
   from: string;
   to: string;
   q: string;
@@ -47,6 +52,12 @@ const VALID_SORTS: ReadonlySet<string> = new Set([
   "id_desc",
 ]);
 
+const VALID_ENTERED_BY: ReadonlySet<string> = new Set([
+  "all",
+  "admin",
+  "team",
+]);
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -74,11 +85,22 @@ export function parseBeneficiaryFilters(
   const parsedDistrict = parsePositiveInt(raw.district);
   const district = parsedDistrict ? String(parsedDistrict) : "all";
 
+  const parsedDivision = parsePositiveInt(raw.division);
+  const division = parsedDivision ? String(parsedDivision) : "all";
+
+  const parsedUnit = parsePositiveInt(raw.unit);
+  const unit = parsedUnit ? String(parsedUnit) : "all";
+
   const rawTeam = String(raw.team ?? "").trim();
   const team = UUID_REGEX.test(rawTeam) ? rawTeam : "all";
 
   const rawAidType = String(raw.aidType ?? "").trim();
   const aidType = rawAidType && rawAidType !== "all" ? rawAidType : "all";
+
+  const rawEnteredBy = String(raw.enteredBy ?? "all").trim();
+  const enteredBy: EnteredByFilterOption = VALID_ENTERED_BY.has(rawEnteredBy)
+    ? (rawEnteredBy as EnteredByFilterOption)
+    : "all";
 
   const rawFrom = String(raw.from ?? "").trim();
   const from = DATE_REGEX.test(rawFrom) ? rawFrom : "";
@@ -95,7 +117,20 @@ export function parseBeneficiaryFilters(
 
   const page = parsePositiveInt(raw.page) ?? 1;
 
-  return { status, district, team, aidType, from, to, q, sort, page };
+  return {
+    status,
+    district,
+    division,
+    unit,
+    team,
+    aidType,
+    enteredBy,
+    from,
+    to,
+    q,
+    sort,
+    page,
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -103,7 +138,8 @@ export function applyBeneficiaryFilters<T extends Record<string, any>>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   query: any,
   filters: BeneficiaryListFilters,
-  role: UserRole
+  role: UserRole,
+  scopeOptions: { adminIds?: string[]; teamProfileIds?: string[] } = {}
 ) {
   let next = query;
 
@@ -118,11 +154,63 @@ export function applyBeneficiaryFilters<T extends Record<string, any>>(
     }
   }
 
+  if (filters.division !== "all") {
+    const divId = parsePositiveInt(filters.division);
+    if (divId) {
+      next = next.eq("division_id", divId);
+    }
+  }
+
+  if (filters.unit !== "all") {
+    const unitId = parsePositiveInt(filters.unit);
+    if (unitId) {
+      next = next.eq("unit_id", unitId);
+    }
+  }
+
   if (filters.team !== "all" && UUID_REGEX.test(filters.team)) {
     if (role === "super_admin") {
       next = next.eq("team_leader_id", filters.team);
     } else if (role === "team_leader") {
       next = next.eq("created_by", filters.team);
+    }
+  }
+
+  if (filters.enteredBy === "admin") {
+    if (role === "super_admin") {
+      const adminIds = (scopeOptions.adminIds ?? []).filter((id) =>
+        UUID_REGEX.test(id)
+      );
+      if (adminIds.length > 0) {
+        next = next.in("created_by", adminIds);
+      } else {
+        next = next.eq("created_by", "00000000-0000-0000-0000-000000000000");
+      }
+    } else if (role === "team_leader") {
+      const teamIds = (scopeOptions.teamProfileIds ?? []).filter((id) =>
+        UUID_REGEX.test(id)
+      );
+      if (teamIds.length > 0) {
+        next = next.not("created_by", "in", `(${teamIds.join(",")})`);
+      }
+    }
+  } else if (filters.enteredBy === "team") {
+    if (role === "super_admin") {
+      const adminIds = (scopeOptions.adminIds ?? []).filter((id) =>
+        UUID_REGEX.test(id)
+      );
+      if (adminIds.length > 0) {
+        next = next.not("created_by", "in", `(${adminIds.join(",")})`);
+      }
+    } else if (role === "team_leader") {
+      const teamIds = (scopeOptions.teamProfileIds ?? []).filter((id) =>
+        UUID_REGEX.test(id)
+      );
+      if (teamIds.length > 0) {
+        next = next.in("created_by", teamIds);
+      } else {
+        next = next.eq("created_by", "00000000-0000-0000-0000-000000000000");
+      }
     }
   }
 
@@ -192,11 +280,20 @@ export function buildFilterQueryString(
   if (filters.district && filters.district !== "all") {
     params.set("district", filters.district);
   }
+  if (filters.division && filters.division !== "all") {
+    params.set("division", filters.division);
+  }
+  if (filters.unit && filters.unit !== "all") {
+    params.set("unit", filters.unit);
+  }
   if (filters.team && filters.team !== "all") {
     params.set("team", filters.team);
   }
   if (filters.aidType && filters.aidType !== "all") {
     params.set("aidType", filters.aidType);
+  }
+  if (filters.enteredBy && filters.enteredBy !== "all") {
+    params.set("enteredBy", filters.enteredBy);
   }
   if (filters.from) {
     params.set("from", filters.from);

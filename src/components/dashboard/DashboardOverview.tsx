@@ -57,6 +57,10 @@ export async function DashboardOverview({
     1,
     ...metrics.districtMetrics.map((d) => d.count)
   );
+  const maxDivisionCount = Math.max(
+    1,
+    ...metrics.divisionMetrics.map((d) => d.count)
+  );
   const maxAidCount = Math.max(
     1,
     ...metrics.aidTypeMetrics.map((a) => a.count)
@@ -322,7 +326,44 @@ export async function DashboardOverview({
             )}
           </section>
 
-          {/* Distribution of Aid Types */}
+          {/* Applications by Division (Top 10) */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <h2 className="mb-4 text-base font-semibold text-slate-900">
+              {t.dashboard.byDivisionTitle}
+            </h2>
+            {metrics.divisionMetrics.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                {t.dashboard.noChartData}
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {metrics.divisionMetrics.map((div) => {
+                  const pct = Math.round((div.count / maxDivisionCount) * 100);
+                  return (
+                    <div key={div.id} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-800">
+                          {div.name}
+                          {div.districtCode ? ` (${div.districtCode})` : ""}
+                        </span>
+                        <span className="font-semibold text-slate-900">
+                          {formatNumber(div.count, locale)}
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-indigo-600"
+                          style={{ width: `${Math.max(4, pct)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Distribution of Aid Types (Top 10) */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <h2 className="mb-4 text-base font-semibold text-slate-900">
               {t.dashboard.aidTypeDistributionTitle}

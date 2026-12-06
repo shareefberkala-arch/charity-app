@@ -1,5 +1,10 @@
 import { ApplicationForm } from "@/components/applications/ApplicationForm";
 import { getActiveTeamLeaders } from "@/lib/applications/leaders";
+import {
+  loadAidTypes,
+  loadDivisions,
+  loadUnits,
+} from "@/lib/applications/lookups";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -10,19 +15,27 @@ export default async function NewApplicationPage() {
     "team_leader",
   ]);
 
-  if (profile.role === "super_admin") {
-    const supabase = await createClient();
-    const teamLeaders = await getActiveTeamLeaders(supabase);
+  const supabase = await createClient();
+  const isSuperAdmin = profile.role === "super_admin";
 
-    return (
-      <ApplicationForm
-        userId={String(profile.id)}
-        isSuperAdmin
-        teamLeaders={teamLeaders}
-        enteredByAdmin
-      />
-    );
-  }
+  const [teamLeaders, divisions, units, aidTypes] = await Promise.all([
+    isSuperAdmin ? getActiveTeamLeaders(supabase) : Promise.resolve([]),
+    loadDivisions(supabase),
+    loadUnits(supabase),
+    loadAidTypes(supabase, { activeOnly: true }),
+  ]);
 
-  return <ApplicationForm userId={String(profile.id)} />;
+  return (
+    <ApplicationForm
+      userId={String(profile.id)}
+      currentRole={profile.role}
+      userDistrict={profile.district ?? null}
+      isSuperAdmin={isSuperAdmin}
+      teamLeaders={teamLeaders}
+      initialDivisions={divisions}
+      initialUnits={units}
+      initialAidTypes={aidTypes}
+      enteredByAdmin={isSuperAdmin}
+    />
+  );
 }

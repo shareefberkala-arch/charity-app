@@ -8,12 +8,14 @@ import {
   FilePlus2,
   FileText,
   KeyRound,
+  Layers,
   LayoutDashboard,
   LogOut,
   MapPin,
   ScrollText,
   Shield,
   ShieldCheck,
+  Tags,
   Users,
 } from "lucide-react";
 import {
@@ -46,6 +48,10 @@ function NavIcon({
       return <LayoutDashboard className={className} />;
     case "districts":
       return <MapPin className={className} />;
+    case "divisions":
+      return <Layers className={className} />;
+    case "aidTypes":
+      return <Tags className={className} />;
     case "users":
       return <Users className={className} />;
     case "applications":

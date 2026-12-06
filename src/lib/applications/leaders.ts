@@ -22,6 +22,7 @@ export async function getActiveTeamLeaders(
       full_name: String(row.full_name ?? ""),
       team_code: row.team_code ? String(row.team_code) : null,
       district_id: row.district_id != null ? Number(row.district_id) : null,
+      district_name: row.district?.name ? String(row.district.name) : null,
       district_code: row.district?.code ? String(row.district.code) : null,
     }));
 }

@@ -10,15 +10,18 @@ import {
   CreditCard,
   Printer,
 } from "lucide-react";
-import { BeneficiaryFilterBar } from "@/components/applications/BeneficiaryFilterBar";
+import {
+  BeneficiaryFilterBar,
+  type AidTypeFilterOption,
+} from "@/components/applications/BeneficiaryFilterBar";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   buildFilterQueryString,
   type BeneficiaryListFilters,
   type FilterTeamOption,
 } from "@/lib/applications/filters";
-import { useI18n } from "@/components/i18n/I18nProvider";
 import { formatDate, formatNumber } from "@/lib/i18n";
-import type { District } from "@/types/database";
+import type { District, Division, Unit } from "@/types/database";
 
 const MAX_BULK_CARDS = 20;
 
@@ -28,14 +31,19 @@ export interface ApprovedCardListItem {
   full_name: string;
   phone: string;
   districtLabel: string;
+  divisionName: string | null;
+  unitName: string | null;
+  aidTypeLabel: string;
   approvalDate: string | null;
 }
 
 interface ApprovedIdCardsListProps {
   items: ApprovedCardListItem[];
   districts: District[];
+  divisions: Division[];
+  units: Unit[];
   teamOptions: FilterTeamOption[];
-  aidTypes: string[];
+  aidTypes: AidTypeFilterOption[];
   totalCount: number;
   pageSize: number;
   filters: BeneficiaryListFilters;
@@ -44,6 +52,8 @@ interface ApprovedIdCardsListProps {
 export function ApprovedIdCardsList({
   items,
   districts,
+  divisions,
+  units,
   teamOptions,
   aidTypes,
   totalCount,
@@ -127,7 +137,9 @@ export function ApprovedIdCardsList({
         >
           <Printer className="h-4 w-4" />
           {t.idCards.printSelectedButton}
-          {selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+          {selectedIds.length > 0
+            ? ` (${formatNumber(selectedIds.length, locale)})`
+            : ""}
         </button>
       </div>
 
@@ -146,8 +158,11 @@ export function ApprovedIdCardsList({
         role="super_admin"
         filters={filters}
         districts={districts}
+        divisions={divisions}
+        units={units}
         teamOptions={teamOptions}
         aidTypes={aidTypes}
+        totalCount={totalCount}
         showStatusFilter={false}
         includeIdSort
       />
@@ -205,9 +220,16 @@ export function ApprovedIdCardsList({
                       <p className="mt-0.5 truncate text-base font-semibold text-slate-900">
                         {item.full_name}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs font-medium text-emerald-700">
+                        {item.aidTypeLabel}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
                         {item.districtLabel} ·{" "}
                         {formatDate(item.approvalDate, locale)}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {t.idCards.divisionLabel}: {item.divisionName || "—"} ·{" "}
+                        {t.idCards.unitLabel}: {item.unitName || "—"}
                       </p>
                     </div>
                   </div>
@@ -227,7 +249,7 @@ export function ApprovedIdCardsList({
           </div>
 
           {/* Desktop Table */}
-          <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
+          <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
                 <tr>
@@ -243,6 +265,9 @@ export function ApprovedIdCardsList({
                   <th className="px-4 py-3.5">{t.idCards.idNumberColumn}</th>
                   <th className="px-4 py-3.5">{t.idCards.nameColumn}</th>
                   <th className="px-4 py-3.5">{t.idCards.districtColumn}</th>
+                  <th className="px-4 py-3.5">{t.idCards.divisionLabel}</th>
+                  <th className="px-4 py-3.5">{t.idCards.unitLabel}</th>
+                  <th className="px-4 py-3.5">{t.idCards.aidTypeLabel}</th>
                   <th className="px-4 py-3.5">
                     {t.idCards.approvedDateColumn}
                   </th>
@@ -278,6 +303,15 @@ export function ApprovedIdCardsList({
                       </td>
                       <td className="px-4 py-3.5 text-slate-600">
                         {item.districtLabel}
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-600">
+                        {item.divisionName || "—"}
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-600">
+                        {item.unitName || "—"}
+                      </td>
+                      <td className="px-4 py-3.5 text-emerald-700 font-medium">
+                        {item.aidTypeLabel}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">
                         {formatDate(item.approvalDate, locale)}
