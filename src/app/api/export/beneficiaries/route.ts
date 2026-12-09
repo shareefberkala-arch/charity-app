@@ -28,9 +28,14 @@ export const dynamic = "force-dynamic";
 
 const MAX_EXPORT_ROWS = 5000;
 
+const PHONE_LIKE_REGEX = /^\+?\d[\d\s-]*$/;
+
 function sanitizeSpreadsheetCell(value: unknown): string {
   const str = String(value ?? "");
   if (/^[=+\-@\t\r]/.test(str)) {
+    if (PHONE_LIKE_REGEX.test(str)) {
+      return str;
+    }
     return `'${str}`;
   }
   return str;
@@ -41,6 +46,55 @@ function formatDateCell(iso: string | null | undefined): string {
   const parsed = Date.parse(iso);
   if (Number.isNaN(parsed)) return String(iso);
   return new Date(parsed).toISOString().split("T")[0];
+}
+
+function buildFilterSummary(
+  filters: ReturnType<typeof parseBeneficiaryFilters>,
+  maps: {
+    districtMap: Map<number, District>;
+    divisionMap: Map<number, Division>;
+    unitMap: Map<number, Unit>;
+    teamLabelMap: Map<string, string>;
+  }
+): string {
+  const parts: string[] = [`Status: ${filters.status}`];
+
+  if (filters.cardState !== "all") {
+    parts.push(`Card Status: ${filters.cardState}`);
+  }
+  if (filters.district !== "all") {
+    const dist = maps.districtMap.get(Number(filters.district));
+    parts.push(
+      `District: ${dist ? `${dist.name} (${dist.code})` : filters.district}`
+    );
+  }
+  if (filters.division !== "all") {
+    const div = maps.divisionMap.get(Number(filters.division));
+    parts.push(`Division: ${div ? div.name : filters.division}`);
+  }
+  if (filters.unit !== "all") {
+    const unit = maps.unitMap.get(Number(filters.unit));
+    parts.push(`Unit: ${unit ? unit.name : filters.unit}`);
+  }
+  if (filters.team !== "all") {
+    const teamLabel = maps.teamLabelMap.get(filters.team) ?? filters.team;
+    parts.push(`Team: ${teamLabel}`);
+  }
+  if (filters.aidType !== "all") {
+    parts.push(`Aid Type: ${filters.aidType}`);
+  }
+  if (filters.enteredBy !== "all") {
+    parts.push(`Entered By: ${filters.enteredBy}`);
+  }
+  if (filters.from || filters.to) {
+    parts.push(`Date Range: ${filters.from || "..."} to ${filters.to || "..."}`);
+  }
+  if (filters.q) {
+    parts.push(`Search: "${filters.q}"`);
+  }
+  parts.push(`Sort: ${filters.sort}`);
+
+  return parts.join("; ");
 }
 
 export async function GET(request: NextRequest) {
@@ -57,7 +111,7 @@ export async function GET(request: NextRequest) {
   const [{ data: profile }, { data: aalData }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, role, is_active")
+      .select("id, full_name, role, is_active")
       .eq("id", user.id)
       .maybeSingle(),
     supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
@@ -126,8 +180,10 @@ export async function GET(request: NextRequest) {
 
   const leaderIds = Array.from(
     new Set(
-      beneficiaries
-        .map((b) => b.team_leader_id)
+      [
+        ...beneficiaries.map((b) => b.team_leader_id),
+        filters.team !== "all" ? filters.team : null,
+      ]
         .filter((id): id is string => Boolean(id))
         .map((id) => String(id))
     )
@@ -151,6 +207,16 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  const teamLabelMap = new Map<string, string>();
+  for (const [id, leader] of leaderMap.entries()) {
+    teamLabelMap.set(
+      id,
+      leader.team_code
+        ? `${leader.full_name} (${leader.team_code})`
+        : leader.full_name
+    );
+  }
+
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Beneficiaries");
 
@@ -170,7 +236,7 @@ export async function GET(request: NextRequest) {
     { header: "Status", key: "status", width: 14 },
     { header: "Card Status", key: "card_status", width: 16 },
     { header: "Card Valid Until", key: "card_valid_until", width: 16 },
-    { header: "Submitted Date", key: "submitted_date", width: 16 },
+    { header: "Created Date", key: "created_date", width: 16 },
     { header: "Approved Date", key: "approved_date", width: 16 },
   ];
 
@@ -194,21 +260,14 @@ export async function GET(request: NextRequest) {
         : null;
     const unit =
       b.unit_id != null ? unitMap.get(Number(b.unit_id)) ?? null : null;
-    const leader = b.team_leader_id
-      ? leaderMap.get(String(b.team_leader_id)) ?? null
-      : null;
 
     const districtLabel = dist ? `${dist.name} (${dist.code})` : "";
     const divisionLabel = division ? division.name : "";
     const unitLabel = unit ? unit.name : "";
-    const teamLabel = leader
-      ? leader.team_code
-        ? `${leader.full_name} (${leader.team_code})`
-        : leader.full_name
+    const teamLabel = b.team_leader_id
+      ? teamLabelMap.get(String(b.team_leader_id)) ?? ""
       : "";
 
-    const submittedRaw =
-      b.status === "draft" ? "" : b.submitted_at ?? b.created_at ?? "";
     const approvedRaw =
       b.status === "approved"
         ? b.approved_at ?? b.updated_at ?? b.created_at ?? ""
@@ -238,13 +297,57 @@ export async function GET(request: NextRequest) {
       status: sanitizeSpreadsheetCell(b.status ?? ""),
       card_status: sanitizeSpreadsheetCell(cardStateLabel),
       card_valid_until: sanitizeSpreadsheetCell(cardValidUntilCell),
-      submitted_date: sanitizeSpreadsheetCell(formatDateCell(submittedRaw)),
+      created_date: sanitizeSpreadsheetCell(formatDateCell(b.created_at ?? "")),
       approved_date: sanitizeSpreadsheetCell(formatDateCell(approvedRaw)),
     });
   }
 
+  const infoSheet = workbook.addWorksheet("Info");
+  infoSheet.columns = [
+    { header: "Field", key: "field", width: 28 },
+    { header: "Value", key: "value", width: 70 },
+  ];
+  infoSheet.getRow(1).font = { bold: true };
+
+  const now = new Date();
+  const exportTimestamp = `${now.toISOString().replace("T", " ").slice(0, 19)} UTC`;
+  const exporterName =
+    String((profile as { full_name?: string | null }).full_name ?? "").trim() ||
+    "Unknown";
+  const filterSummary = buildFilterSummary(filters, {
+    districtMap,
+    divisionMap,
+    unitMap,
+    teamLabelMap,
+  });
+
+  infoSheet.addRow({
+    field: "Export Date and Time",
+    value: sanitizeSpreadsheetCell(exportTimestamp),
+  });
+  infoSheet.addRow({
+    field: "Exported By",
+    value: sanitizeSpreadsheetCell(`${exporterName} (${role})`),
+  });
+  infoSheet.addRow({
+    field: "Filters Used",
+    value: sanitizeSpreadsheetCell(filterSummary),
+  });
+  infoSheet.addRow({
+    field: "Number of Rows",
+    value: beneficiaries.length,
+  });
+
+  if (beneficiaries.length >= MAX_EXPORT_ROWS) {
+    const warnRow = infoSheet.addRow({
+      field: "Warning",
+      value: "Result limited to 5000 rows, narrow the filters",
+    });
+    warnRow.font = { bold: true };
+  }
+
   const buffer = await workbook.xlsx.writeBuffer();
-  const today = new Date().toISOString().split("T")[0];
+  const today = now.toISOString().split("T")[0];
 
   return new NextResponse(Buffer.from(buffer), {
     status: 200,

@@ -107,7 +107,6 @@ export interface Beneficiary {
   unit_id: number | null;
   team_leader_id: string | null;
   created_by: string;
-  submitted_at?: string | null;
   approved_at?: string | null;
   created_at?: string;
   updated_at?: string;

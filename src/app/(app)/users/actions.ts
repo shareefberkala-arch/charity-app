@@ -232,13 +232,19 @@ export async function toggleUserActiveAction(
     return { ok: false, error: t.app.unexpectedError };
   }
 
-  const { error } = await supabase
+  const admin = createAdminClient();
+  const { data: updatedRows, error } = await admin
     .from("profiles")
     .update({ is_active: Boolean(nextActive) })
-    .eq("id", cleanTargetId);
+    .eq("id", cleanTargetId)
+    .select("id");
 
   if (error) {
     return { ok: false, error: error.message };
+  }
+
+  if (!updatedRows || updatedRows.length !== 1) {
+    return { ok: false, error: t.app.unexpectedError };
   }
 
   revalidatePath("/users");
