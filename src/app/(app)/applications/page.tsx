@@ -24,6 +24,7 @@ import {
 } from "@/lib/applications/lookups";
 import { getCurrentUserProfile } from "@/lib/auth/session";
 import { getServerLocale } from "@/lib/i18n/server";
+import { timeAsync } from "@/lib/perf/timing";
 import { createClient } from "@/lib/supabase/server";
 import type {
   Beneficiary,
@@ -41,75 +42,114 @@ export default async function ApplicationsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [auth, rawParams, locale] = await Promise.all([
-    getCurrentUserProfile(),
-    searchParams,
-    getServerLocale(),
-  ]);
-  const { profile } = auth;
-  if (!profile) return null;
+  return timeAsync("page.applications.total", async () => {
+    const [auth, rawParams, locale] = await Promise.all([
+      getCurrentUserProfile(),
+      searchParams,
+      getServerLocale(),
+    ]);
+    const { profile } = auth;
+    if (!profile) return null;
 
-  const supabase = await createClient();
-  const isSuperAdmin = profile.role === "super_admin";
-  const isLeader = profile.role === "team_leader";
+    const supabase = await createClient();
+    const isSuperAdmin = profile.role === "super_admin";
+    const isLeader = profile.role === "team_leader";
 
-  const filters = parseBeneficiaryFilters(rawParams, {
-    defaultStatus: isSuperAdmin ? "submitted" : "all",
-  });
+    const filters = parseBeneficiaryFilters(rawParams, {
+      defaultStatus: isSuperAdmin ? "submitted" : "all",
+    });
 
-  const scopeIds = await loadEnteredByScopeIds(
-    supabase,
-    String(profile.id),
-    profile.role
-  );
+    const needsPreScope = filters.enteredBy !== "all";
+    let preScopeIds: { adminIds: string[]; teamProfileIds: string[] } = {
+      adminIds: [],
+      teamProfileIds: [],
+    };
+    let preloadedLeaderTeamData: Profile[] | null = null;
 
-  const from = (filters.page - 1) * APPLICATIONS_PAGE_SIZE;
-  const to = from + APPLICATIONS_PAGE_SIZE - 1;
-
-  const baseQuery = supabase
-    .from("beneficiaries")
-    .select(LIST_BENEFICIARY_SELECT, { count: "exact" });
-  const filteredQuery = applyBeneficiaryFilters(
-    baseQuery,
-    filters,
-    profile.role,
-    scopeIds
-  ).range(from, to);
-
-  const [
-    districtsResult,
-    applicationsResult,
-    teamFilterSource,
-    aidTypesRes,
-    divisionsList,
-    unitsList,
-    aidTypesMaster,
-  ] = await Promise.all([
-    isSuperAdmin
-      ? supabase
-          .from("districts")
-          .select("id, name, code")
-          .order("name", { ascending: true })
-      : Promise.resolve({ data: [] as District[] }),
-    filteredQuery,
-    isSuperAdmin
-      ? supabase
-          .from("profiles")
-          .select("id, full_name, team_code, district:districts(id, name, code)")
-          .eq("role", "team_leader")
-          .order("full_name", { ascending: true })
-      : isLeader
-        ? supabase
+    if (needsPreScope) {
+      if (isLeader) {
+        const res = await timeAsync("applications.teamMembers", async () =>
+          await supabase
             .from("profiles")
             .select("id, full_name")
             .or(`id.eq.${profile.id},leader_id.eq.${profile.id}`)
             .order("full_name", { ascending: true })
-        : Promise.resolve({ data: [] as Profile[] }),
-    supabase.from("beneficiaries").select("aid_type").limit(1000),
-    loadDivisions(supabase),
-    loadUnits(supabase),
-    loadAidTypes(supabase, { activeOnly: false }),
-  ]);
+        );
+        preloadedLeaderTeamData = (res.data as unknown as Profile[]) ?? [];
+        preScopeIds = {
+          adminIds: [],
+          teamProfileIds: preloadedLeaderTeamData.map((p) => String(p.id)),
+        };
+      } else {
+        preScopeIds = await timeAsync("applications.scopeIds", () =>
+          loadEnteredByScopeIds(supabase, String(profile.id), profile.role)
+        );
+      }
+    }
+
+    const from = (filters.page - 1) * APPLICATIONS_PAGE_SIZE;
+    const to = from + APPLICATIONS_PAGE_SIZE - 1;
+
+    const baseQuery = supabase
+      .from("beneficiaries")
+      .select(LIST_BENEFICIARY_SELECT, { count: "exact" });
+    const filteredQuery = applyBeneficiaryFilters(
+      baseQuery,
+      filters,
+      profile.role,
+      preScopeIds
+    ).range(from, to);
+
+    const [
+      districtsResult,
+      applicationsResult,
+      teamFilterSource,
+      parallelScopeIds,
+      divisionsList,
+      unitsList,
+      aidTypesMaster,
+    ] = await Promise.all([
+      isSuperAdmin
+        ? timeAsync("applications.districts", async () =>
+            await supabase
+              .from("districts")
+              .select("id, name, code")
+              .order("name", { ascending: true })
+          )
+        : Promise.resolve({ data: [] as District[] }),
+      timeAsync("applications.beneficiaries", async () => await filteredQuery),
+      isSuperAdmin
+        ? timeAsync("applications.teamLeaders", async () =>
+            await supabase
+              .from("profiles")
+              .select("id, full_name, team_code, district:districts(id, name, code)")
+              .eq("role", "team_leader")
+              .order("full_name", { ascending: true })
+          )
+        : isLeader && !preloadedLeaderTeamData
+          ? timeAsync("applications.teamMembers", async () =>
+              await supabase
+                .from("profiles")
+                .select("id, full_name")
+                .or(`id.eq.${profile.id},leader_id.eq.${profile.id}`)
+                .order("full_name", { ascending: true })
+            )
+          : Promise.resolve({
+              data: preloadedLeaderTeamData ?? ([] as Profile[]),
+            }),
+      isSuperAdmin && !needsPreScope
+        ? timeAsync("applications.scopeIds", () =>
+            loadEnteredByScopeIds(supabase, String(profile.id), profile.role)
+          )
+        : Promise.resolve(preScopeIds),
+      timeAsync("applications.divisions", () => loadDivisions(supabase)),
+      timeAsync("applications.units", () => loadUnits(supabase)),
+      timeAsync("applications.aidTypesMaster", () =>
+        loadAidTypes(supabase, { activeOnly: false })
+      ),
+    ]);
+
+    const scopeIds = parallelScopeIds;
 
   const districts = ((districtsResult.data as District[]) ?? []).map((d) => ({
     ...d,
@@ -135,12 +175,11 @@ export default async function ApplicationsPage({
       label: getAidTypeDisplayName(item, locale),
     });
   }
-  for (const row of aidTypesRes.data ?? []) {
-    const val = String(row.aid_type ?? "").trim();
-    if (!val) continue;
-    const key = val.toLowerCase();
-    if (!aidOptionByLower.has(key)) {
-      aidOptionByLower.set(key, { value: val, label: val });
+  if (filters.aidType !== "all") {
+    const activeVal = filters.aidType.trim();
+    const activeKey = activeVal.toLowerCase();
+    if (activeKey && !aidOptionByLower.has(activeKey)) {
+      aidOptionByLower.set(activeKey, { value: activeVal, label: activeVal });
     }
   }
   const aidTypes: AidTypeFilterOption[] = Array.from(aidOptionByLower.values());
@@ -187,17 +226,21 @@ export default async function ApplicationsPage({
 
   const [signedUrlsResult, relatedProfilesResult] = await Promise.all([
     photoPaths.length > 0
-      ? supabase.storage
-          .from("beneficiary-photos")
-          .createSignedUrls(photoPaths, 3600)
+      ? timeAsync("applications.signedUrls", () =>
+          supabase.storage
+            .from("beneficiary-photos")
+            .createSignedUrls(photoPaths, 3600)
+        )
       : Promise.resolve({
           data: [] as { path: string | null; signedUrl: string }[],
         }),
     profileIds.length > 0 && (isSuperAdmin || isLeader)
-      ? supabase
-          .from("profiles")
-          .select("id, full_name, team_code")
-          .in("id", profileIds)
+      ? timeAsync("applications.relatedProfiles", async () =>
+          await supabase
+            .from("profiles")
+            .select("id, full_name, team_code")
+            .in("id", profileIds)
+        )
       : Promise.resolve({
           data: [] as {
             id: string;
@@ -300,19 +343,20 @@ export default async function ApplicationsPage({
     };
   });
 
-  return (
-    <ApplicationsList
-      userId={String(profile.id)}
-      applications={listItems}
-      role={profile.role}
-      fixedDistrictId={profile.district_id ?? null}
-      divisions={divisionsList}
-      units={unitsList}
-      teamOptions={teamOptions}
-      aidTypes={aidTypes}
-      totalCount={count}
-      pageSize={APPLICATIONS_PAGE_SIZE}
-      filters={filters}
-    />
-  );
+    return (
+      <ApplicationsList
+        userId={String(profile.id)}
+        applications={listItems}
+        role={profile.role}
+        fixedDistrictId={profile.district_id ?? null}
+        divisions={divisionsList}
+        units={unitsList}
+        teamOptions={teamOptions}
+        aidTypes={aidTypes}
+        totalCount={count}
+        pageSize={APPLICATIONS_PAGE_SIZE}
+        filters={filters}
+      />
+    );
+  });
 }

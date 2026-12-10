@@ -9,6 +9,9 @@ import { getServerTranslations } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Beneficiary } from "@/types/database";
 
+const CARD_BENEFICIARY_SELECT =
+  "id, status, verify_token, card_status, card_valid_until, id_number, full_name, district_id, division_id, unit_id, team_leader_id, photo_path, approved_at, updated_at, created_at";
+
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
@@ -28,7 +31,7 @@ export default async function SingleIdCardPage({
   const supabase = await createClient();
   const { data } = await supabase
     .from("beneficiaries")
-    .select("*")
+    .select(CARD_BENEFICIARY_SELECT)
     .eq("id", String(id))
     .maybeSingle();
 

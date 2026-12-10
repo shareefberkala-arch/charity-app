@@ -1,9 +1,33 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isMfaMandatoryForRole } from "@/lib/config/security";
+import {
+  formatServerTimingHeader,
+  isDebugTimingEnabled,
+  timeAsync,
+  type TimingEntry,
+} from "@/lib/perf/timing";
 
 export async function updateSession(request: NextRequest) {
+  const debugTiming = isDebugTimingEnabled();
+  const timingEntries: TimingEntry[] = [];
+  const totalStart = debugTiming ? performance.now() : 0;
+
   let supabaseResponse = NextResponse.next({ request });
+
+  const applyTimingHeader = (res: NextResponse) => {
+    if (!debugTiming) return res;
+    const totalDur = Number((performance.now() - totalStart).toFixed(1));
+    const headerVal = formatServerTimingHeader([
+      ...timingEntries,
+      { name: "mw_total", dur: totalDur },
+    ]);
+    if (headerVal) {
+      res.headers.set("Server-Timing", headerVal);
+    }
+    console.log(`[mw ${request.nextUrl.pathname}] total: ${totalDur.toFixed(1)} ms`);
+    return res;
+  };
 
   const pathname = request.nextUrl.pathname;
   if (
@@ -73,7 +97,12 @@ export async function updateSession(request: NextRequest) {
   let mustChangePassword = false;
 
   try {
-    const { data, error } = await supabase.auth.getClaims();
+    const { data, error } = await timeAsync(
+      `mw.getClaims(${pathname})`,
+      () => supabase.auth.getClaims(),
+      timingEntries,
+      "mw_claims"
+    );
     if (!error && data?.claims?.sub) {
       userId = String(data.claims.sub);
       claimAal = data.claims.aal ? String(data.claims.aal) : null;
@@ -89,30 +118,65 @@ export async function updateSession(request: NextRequest) {
 
   if (!userId) {
     if (isLoginRoute || pathname === "/") {
-      return supabaseResponse;
+      return applyTimingHeader(supabaseResponse);
     }
-    return redirectWithCookies("/login");
+    return applyTimingHeader(redirectWithCookies("/login"));
   }
 
-  // Always check active status and role from profiles so deactivated users are blocked immediately.
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, is_active")
-    .eq("id", userId)
-    .maybeSingle();
+  const isPrefetch =
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch";
+  if (isPrefetch) {
+    return applyTimingHeader(supabaseResponse);
+  }
+
+  const isRscRequest = request.headers.get("rsc") === "1";
+  const isServerAction = Boolean(request.headers.get("next-action"));
+  const isApiRoute = pathname.startsWith("/api/");
+  const isAuthOrGateRoute =
+    isLoginRoute ||
+    isMfaVerifyRoute ||
+    isSecurityRoute ||
+    isChangePasswordRoute ||
+    pathname === "/";
+
+  // Skip the extra profiles/MFA DB queries on in-app RSC navigations, server actions,
+  // and API routes targeting protected pages: AppLayout (getCurrentUserProfile),
+  // every Server Action, and API routes enforce is_active, role, and AAL directly.
+  // Keep full middleware checks on browser document navigations and auth/gate routes.
+  if (!isAuthOrGateRoute && (isRscRequest || isServerAction || isApiRoute)) {
+    return applyTimingHeader(supabaseResponse);
+  }
+
+  // Check active status and role from profiles so deactivated users are blocked at the edge on navigation.
+  const { data: profile } = await timeAsync(
+    `mw.profiles(${pathname})`,
+    async () =>
+      await supabase
+        .from("profiles")
+        .select("role, is_active")
+        .eq("id", userId)
+        .maybeSingle(),
+    timingEntries,
+    "mw_profile"
+  );
 
   if (profile?.is_active === false) {
     await supabase.auth.signOut();
     if (isLoginRoute) {
-      return supabaseResponse;
+      return applyTimingHeader(supabaseResponse);
     }
-    return redirectWithCookies("/login", "?disabled=1");
+    return applyTimingHeader(redirectWithCookies("/login", "?disabled=1"));
   }
 
   let currentLevel = claimAal;
   if (claimAal !== "aal2") {
-    const { data: aalData } =
-      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const { data: aalData } = await timeAsync(
+      `mw.mfaAal(${pathname})`,
+      () => supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      timingEntries,
+      "mw_mfa"
+    );
 
     currentLevel = aalData?.currentLevel ?? claimAal;
     const needsMfaChallenge =
@@ -120,29 +184,29 @@ export async function updateSession(request: NextRequest) {
 
     if (needsMfaChallenge) {
       if (isMfaVerifyRoute) {
-        return supabaseResponse;
+        return applyTimingHeader(supabaseResponse);
       }
-      return redirectWithCookies("/mfa/verify");
+      return applyTimingHeader(redirectWithCookies("/mfa/verify"));
     }
   }
 
   if (mustChangePassword) {
     if (isChangePasswordRoute) {
-      return supabaseResponse;
+      return applyTimingHeader(supabaseResponse);
     }
-    return redirectWithCookies("/change-password");
+    return applyTimingHeader(redirectWithCookies("/change-password"));
   }
 
   if (currentLevel !== "aal2" && isMfaMandatoryForRole(profile?.role)) {
     if (isSecurityRoute) {
-      return supabaseResponse;
+      return applyTimingHeader(supabaseResponse);
     }
-    return redirectWithCookies("/security");
+    return applyTimingHeader(redirectWithCookies("/security"));
   }
 
   if (isLoginRoute || isMfaVerifyRoute || pathname === "/") {
-    return redirectWithCookies("/dashboard");
+    return applyTimingHeader(redirectWithCookies("/dashboard"));
   }
 
-  return supabaseResponse;
+  return applyTimingHeader(supabaseResponse);
 }

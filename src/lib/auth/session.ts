@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { timeAsync } from "@/lib/perf/timing";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, UserRole } from "@/types/database";
 
@@ -13,8 +14,10 @@ export const getAuthSession = cache(async (): Promise<{
   aal: { currentLevel: string | null; nextLevel: string | null };
 }> => {
   const supabase = await createClient();
-  const { data: claimsData, error: claimsError } =
-    await supabase.auth.getClaims();
+  const { data: claimsData, error: claimsError } = await timeAsync(
+    "session.getClaims",
+    () => supabase.auth.getClaims()
+  );
 
   const claims = claimsData?.claims;
   const userId = !claimsError && claims?.sub ? String(claims.sub) : null;
@@ -33,8 +36,9 @@ export const getAuthSession = cache(async (): Promise<{
   };
 
   if (claimAal !== "aal2") {
-    const { data: aalData } =
-      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const { data: aalData } = await timeAsync("session.mfaAal", () =>
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    );
     aal = {
       currentLevel: aalData?.currentLevel ?? claimAal,
       nextLevel: aalData?.nextLevel ?? claimAal,
@@ -59,11 +63,13 @@ export const getCurrentUserProfile = cache(async (): Promise<{
   const { userId, email, mustChangePassword, aal } = await getAuthSession();
   const supabase = await createClient();
 
-  const { data: rawProfile } = await supabase
-    .from("profiles")
-    .select(PROFILE_SELECT)
-    .eq("id", userId)
-    .maybeSingle();
+  const { data: rawProfile } = await timeAsync("session.profileWithDistrict", async () =>
+    await supabase
+      .from("profiles")
+      .select(PROFILE_SELECT)
+      .eq("id", userId)
+      .maybeSingle()
+  );
 
   const profile = (rawProfile as unknown as Profile | null) ?? null;
 

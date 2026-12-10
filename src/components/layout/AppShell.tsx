@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   CreditCard,
   FilePlus2,
@@ -27,19 +27,18 @@ import {
 import { OrgLogo } from "@/components/common/OrgLogo";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { useOfflineSync } from "@/components/pwa/OfflineSyncProvider";
 import { getOrganizationName } from "@/config/organization";
 import { formatNumber } from "@/lib/i18n";
 import { getNavItemsForRole, type NavIconName } from "@/lib/navigation";
 import { clearOfflineStorageAndCaches } from "@/lib/offline/cleanup";
 import { createClient } from "@/lib/supabase/client";
-import type { NotificationItem, Profile } from "@/types/database";
+import type { Profile } from "@/types/database";
 
 interface AppShellProps {
   profile: Profile;
   requiresGate: boolean;
-  initialNotifications: NotificationItem[];
+  notificationsSlot?: ReactNode;
   children: React.ReactNode;
 }
 
@@ -75,7 +74,7 @@ function NavIcon({
 export function AppShell({
   profile,
   requiresGate,
-  initialNotifications,
+  notificationsSlot = null,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -234,12 +233,7 @@ export function AppShell({
               {isOnline ? t.offline.statusOnline : t.offline.statusOffline}
             </span>
             <LanguageSwitcher />
-            {!requiresGate && (
-              <NotificationBell
-                userId={String(profile.id)}
-                initialNotifications={initialNotifications}
-              />
-            )}
+            {!requiresGate && notificationsSlot}
           </div>
         </header>
 
@@ -259,12 +253,7 @@ export function AppShell({
 
           <div className="flex shrink-0 items-center gap-0.5">
             <LanguageSwitcher variant="compact" className="mr-0.5" />
-            {!requiresGate && (
-              <NotificationBell
-                userId={String(profile.id)}
-                initialNotifications={initialNotifications}
-              />
-            )}
+            {!requiresGate && notificationsSlot}
             <Link
               href="/change-password"
               aria-label={t.nav.changePassword}

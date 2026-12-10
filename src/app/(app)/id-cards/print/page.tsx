@@ -9,6 +9,9 @@ import type { Beneficiary } from "@/types/database";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const CARD_BENEFICIARY_SELECT =
+  "id, status, verify_token, card_status, card_valid_until, id_number, full_name, district_id, division_id, unit_id, team_leader_id, photo_path, approved_at, updated_at, created_at";
+
 const MAX_BATCH = 20;
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,7 +50,7 @@ export default async function BulkPrintIdCardsPage({
   const supabase = await createClient();
   const { data } = await supabase
     .from("beneficiaries")
-    .select("*")
+    .select(CARD_BENEFICIARY_SELECT)
     .in("id", batchIds)
     .eq("status", "approved");
 
