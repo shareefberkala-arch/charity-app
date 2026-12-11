@@ -3,10 +3,11 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BadgeCheck, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CheckCircle2, Lock, XCircle } from "lucide-react";
 import {
   activateWithoutClaimAction,
   approveClaimAction,
+  deactivateAppAction,
   rejectClaimAction,
 } from "@/app/license-admin/actions";
 import { SignOutButton } from "@/components/auth/SignOutButton";
@@ -41,6 +42,9 @@ export function LicenseAdminView({
   const [rejectNote, setRejectNote] = useState("");
   const [showDirectActivateModal, setShowDirectActivateModal] = useState(false);
   const [directActivateNote, setDirectActivateNote] = useState("");
+  const [showDeactivateModal, setShowDeactivateModal] = useState(false);
+  const [deactivateReason, setDeactivateReason] = useState("");
+  const [deactivateConfirmText, setDeactivateConfirmText] = useState("");
 
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -109,6 +113,38 @@ export function LicenseAdminView({
       setShowDirectActivateModal(false);
       setDirectActivateNote("");
       setFeedback({ type: "success", text: t.licenseAdmin.activatedSuccess });
+      router.refresh();
+    });
+  }
+
+  function handleConfirmDeactivate(e: React.FormEvent) {
+    e.preventDefault();
+    setModalError(null);
+    setFeedback(null);
+
+    if (!deactivateReason.trim()) {
+      setModalError(t.licenseAdmin.noteRequiredError);
+      return;
+    }
+
+    if (deactivateConfirmText.trim() !== "LOCK") {
+      setModalError(t.licenseAdmin.deactivateConfirmMismatch);
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await deactivateAppAction(
+        deactivateReason,
+        deactivateConfirmText
+      );
+      if (!res.ok) {
+        setModalError(res.error || t.app.unexpectedError);
+        return;
+      }
+      setShowDeactivateModal(false);
+      setDeactivateReason("");
+      setDeactivateConfirmText("");
+      setFeedback({ type: "success", text: t.licenseAdmin.deactivatedSuccess });
       router.refresh();
     });
   }
@@ -444,6 +480,34 @@ export function LicenseAdminView({
             </div>
           )}
         </section>
+
+        {isLicenseActive && (
+          <section className="rounded-2xl border border-rose-200 bg-rose-50/40 p-5 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-bold text-rose-950">
+                  {t.licenseAdmin.deactivateSectionTitle}
+                </h2>
+                <p className="mt-1 text-sm text-rose-800">
+                  {t.licenseAdmin.deactivateSectionBody}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalError(null);
+                  setDeactivateReason("");
+                  setDeactivateConfirmText("");
+                  setShowDeactivateModal(true);
+                }}
+                className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-rose-300 bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700"
+              >
+                <Lock className="h-4 w-4" />
+                {t.licenseAdmin.deactivateButton}
+              </button>
+            </div>
+          </section>
+        )}
       </div>
 
       {approveModalClaim && (
@@ -617,6 +681,90 @@ export function LicenseAdminView({
                 {isPending
                   ? t.licenseAdmin.processing
                   : t.licenseAdmin.activateWithoutClaimConfirm}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showDeactivateModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <form
+            onSubmit={handleConfirmDeactivate}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <h3 className="text-base font-bold text-rose-950">
+              {t.licenseAdmin.deactivateModalTitle}
+            </h3>
+            <p className="mt-2 text-sm text-slate-600">
+              {t.licenseAdmin.deactivateModalBody}
+            </p>
+            <div className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="deactivate-reason"
+                  className="mb-1.5 block text-sm font-medium text-slate-700"
+                >
+                  {t.licenseAdmin.deactivateReasonLabel} *
+                </label>
+                <textarea
+                  id="deactivate-reason"
+                  rows={3}
+                  required
+                  value={deactivateReason}
+                  onChange={(e) => setDeactivateReason(e.target.value)}
+                  placeholder={t.licenseAdmin.deactivateReasonPlaceholder}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-600 focus:ring-2 focus:ring-rose-600/20"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="deactivate-confirm-lock"
+                  className="mb-1.5 block text-sm font-medium text-slate-700"
+                >
+                  {t.licenseAdmin.deactivateConfirmPrompt} *
+                </label>
+                <input
+                  id="deactivate-confirm-lock"
+                  type="text"
+                  required
+                  autoComplete="off"
+                  value={deactivateConfirmText}
+                  onChange={(e) => setDeactivateConfirmText(e.target.value)}
+                  placeholder="LOCK"
+                  className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 font-mono text-sm text-slate-900 outline-none focus:border-rose-600 focus:ring-2 focus:ring-rose-600/20"
+                />
+              </div>
+            </div>
+
+            {modalError && (
+              <p role="alert" className="mt-3 text-xs text-rose-600">
+                {modalError}
+              </p>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setShowDeactivateModal(false)}
+                className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t.app.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="min-h-10 rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {isPending
+                  ? t.licenseAdmin.processing
+                  : t.licenseAdmin.deactivateConfirmAction}
               </button>
             </div>
           </form>

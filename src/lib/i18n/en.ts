@@ -918,7 +918,7 @@ export const en = {
     activateWithoutClaimButton: "Activate without a claim",
     activateWithoutClaimTitle: "Activate App Without a Claim",
     activateWithoutClaimBody:
-      "Confirm direct activation (for example, payment received by another channel). Once active, the app stays active.",
+      "Confirm direct activation (for example, payment received by another channel).",
     activateWithoutClaimNoteLabel: "Activation Note",
     activateWithoutClaimConfirm: "Confirm Activation",
     claimsTitle: "Payment Claims",
@@ -940,7 +940,7 @@ export const en = {
     rejectButton: "Reject",
     confirmApproveTitle: "Confirm Approve & Activate",
     confirmApproveBody:
-      "Approve this payment claim and activate the app now? Once active, the app remains active.",
+      "Approve this payment claim and activate the app now?",
     confirmApproveAction: "Approve & Activate",
     confirmRejectTitle: "Reject Payment Claim",
     confirmRejectBody:
@@ -948,13 +948,27 @@ export const en = {
     rejectReasonLabel: "Rejection Reason",
     rejectReasonPlaceholder: "Explain why this claim is rejected...",
     confirmRejectAction: "Confirm Reject",
+    deactivateSectionTitle: "Lock Application",
+    deactivateSectionBody:
+      "Deactivating immediately locks the app for everyone except approvers. You can activate again later from this page.",
+    deactivateButton: "Deactivate (lock the app)",
+    deactivateModalTitle: "Deactivate (Lock the App)",
+    deactivateModalBody:
+      "Enter a reason and type LOCK to confirm locking the app. Users will see the activation page on their next request.",
+    deactivateReasonLabel: "Reason",
+    deactivateReasonPlaceholder: "Explain why the app is being locked...",
+    deactivateConfirmPrompt: "Type LOCK to confirm",
+    deactivateConfirmMismatch: "Please type LOCK exactly to confirm.",
+    deactivateConfirmAction: "Deactivate App",
     noteRequiredError: "Please enter a note.",
     processing: "Updating...",
     approvedSuccess: "Claim approved and application activated.",
     rejectedSuccess: "Payment claim rejected.",
     activatedSuccess: "Application activated.",
+    deactivatedSuccess: "Application deactivated and locked.",
     alreadyProcessedError: "This claim has already been processed.",
     alreadyActiveError: "Application is already active.",
+    alreadyLockedError: "Application is already locked.",
   },
 } as const;
 

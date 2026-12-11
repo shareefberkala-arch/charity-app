@@ -913,7 +913,7 @@ export const kn: Translations = {
     activateWithoutClaimButton: "ಕ್ಲೈಮ್ ಇಲ್ಲದೆ ಸಕ್ರಿಯಗೊಳಿಸಿ",
     activateWithoutClaimTitle: "ಕ್ಲೈಮ್ ಇಲ್ಲದೆ ಆ್ಯಪ್ ಸಕ್ರಿಯಗೊಳಿಸಿ",
     activateWithoutClaimBody:
-      "ನೇರ ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆಯನ್ನು ದೃಢೀಕರಿಸಿ (ಉದಾ. ಬೇರೆ ಮಾರ್ಗದಿಂದ ಪಾವತಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ). ಒಮ್ಮೆ ಸಕ್ರಿಯಗೊಂಡರೆ, ಆ್ಯಪ್ ಸಕ್ರಿಯವಾಗಿಯೇ ಇರುತ್ತದೆ.",
+      "ನೇರ ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆಯನ್ನು ದೃಢೀಕರಿಸಿ (ಉದಾ. ಬೇರೆ ಮಾರ್ಗದಿಂದ ಪಾವತಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ).",
     activateWithoutClaimNoteLabel: "ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ಟಿಪ್ಪಣಿ",
     activateWithoutClaimConfirm: "ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ದೃಢೀಕರಿಸಿ",
     claimsTitle: "ಪಾವತಿ ಕ್ಲೈಮ್‌ಗಳು",
@@ -935,7 +935,7 @@ export const kn: Translations = {
     rejectButton: "ತಿರಸ್ಕರಿಸಿ",
     confirmApproveTitle: "ಅನುಮೋದನೆ ಮತ್ತು ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ದೃಢೀಕರಿಸಿ",
     confirmApproveBody:
-      "ಈ ಪಾವತಿ ಕ್ಲೈಮ್ ಅನ್ನು ಅನುಮೋದಿಸಿ ಆ್ಯಪ್ ಅನ್ನು ತಕ್ಷಣ ಸಕ್ರಿಯಗೊಳಿಸಬೇಕೇ? ಒಮ್ಮೆ ಸಕ್ರಿಯಗೊಂಡರೆ, ಆ್ಯಪ್ ಸಕ್ರಿಯವಾಗಿಯೇ ಇರುತ್ತದೆ.",
+      "ಈ ಪಾವತಿ ಕ್ಲೈಮ್ ಅನ್ನು ಅನುಮೋದಿಸಿ ಆ್ಯಪ್ ಅನ್ನು ತಕ್ಷಣ ಸಕ್ರಿಯಗೊಳಿಸಬೇಕೇ?",
     confirmApproveAction: "ಅನುಮೋದಿಸಿ ಮತ್ತು ಸಕ್ರಿಯಗೊಳಿಸಿ",
     confirmRejectTitle: "ಪಾವತಿ ಕ್ಲೈಮ್ ತಿರಸ್ಕರಿಸಿ",
     confirmRejectBody:
@@ -943,12 +943,26 @@ export const kn: Translations = {
     rejectReasonLabel: "ತಿರಸ್ಕರಿಸಿದ ಕಾರಣ",
     rejectReasonPlaceholder: "ತಿರಸ್ಕರಿಸಲು ಕಾರಣವನ್ನು ವಿವರಿಸಿ...",
     confirmRejectAction: "ತಿರಸ್ಕರಿಸುವಿಕೆ ದೃಢೀಕರಿಸಿ",
+    deactivateSectionTitle: "ಆ್ಯಪ್ ಲಾಕ್ ಮಾಡಿ",
+    deactivateSectionBody:
+      "ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವುದರಿಂದ ಅನುಮೋದಕರನ್ನು ಹೊರತುಪಡಿಸಿ ಉಳಿದ ಎಲ್ಲರಿಗೂ ಆ್ಯಪ್ ತಕ್ಷಣ ಲಾಕ್ ಆಗುತ್ತದೆ. ನಂತರ ಇದೇ ಪುಟದಿಂದ ಮತ್ತೆ ಸಕ್ರಿಯಗೊಳಿಸಬಹುದು.",
+    deactivateButton: "ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ (ಆ್ಯಪ್ ಲಾಕ್ ಮಾಡಿ)",
+    deactivateModalTitle: "ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ (ಆ್ಯಪ್ ಲಾಕ್ ಮಾಡಿ)",
+    deactivateModalBody:
+      "ಆ್ಯಪ್ ಲಾಕ್ ಮಾಡಲು ಕಾರಣವನ್ನು ನಮೂದಿಸಿ ಮತ್ತು ದೃಢೀಕರಿಸಲು LOCK ಎಂದು ಟೈಪ್ ಮಾಡಿ. ಮುಂದಿನ ವಿನಂತಿಯಲ್ಲಿ ಬಳಕೆದಾರರಿಗೆ ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ಪುಟ ಕಾಣಿಸುತ್ತದೆ.",
+    deactivateReasonLabel: "ಕಾರಣ",
+    deactivateReasonPlaceholder: "ಆ್ಯಪ್ ಲಾಕ್ ಮಾಡಲು ಕಾರಣವನ್ನು ವಿವರಿಸಿ...",
+    deactivateConfirmPrompt: "ದೃಢೀಕರಿಸಲು LOCK ಎಂದು ಟೈಪ್ ಮಾಡಿ",
+    deactivateConfirmMismatch: "ದೃಢೀಕರಿಸಲು ದಯವಿಟ್ಟು LOCK ಎಂದು ನಿಖರವಾಗಿ ಟೈಪ್ ಮಾಡಿ.",
+    deactivateConfirmAction: "ಆ್ಯಪ್ ಲಾಕ್ ಮಾಡಿ",
     noteRequiredError: "ದಯವಿಟ್ಟು ಟಿಪ್ಪಣಿಯನ್ನು ನಮೂದಿಸಿ.",
     processing: "ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತಿದೆ...",
     approvedSuccess: "ಕ್ಲೈಮ್ ಅನುಮೋದಿಸಲಾಗಿದೆ ಮತ್ತು ಆ್ಯಪ್ ಸಕ್ರಿಯಗೊಂಡಿದೆ.",
     rejectedSuccess: "ಪಾವತಿ ಕ್ಲೈಮ್ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ.",
     activatedSuccess: "ಆ್ಯಪ್ ಸಕ್ರಿಯಗೊಂಡಿದೆ.",
+    deactivatedSuccess: "ಆ್ಯಪ್ ನಿಷ್ಕ್ರಿಯಗೊಂಡು ಲಾಕ್ ಆಗಿದೆ.",
     alreadyProcessedError: "ಈ ಕ್ಲೈಮ್ ಅನ್ನು ಈಗಾಗಲೇ ಪರಿಶೀಲಿಸಲಾಗಿದೆ.",
     alreadyActiveError: "ಆ್ಯಪ್ ಈಗಾಗಲೇ ಸಕ್ರಿಯವಾಗಿದೆ.",
+    alreadyLockedError: "ಆ್ಯಪ್ ಈಗಾಗಲೇ ಲಾಕ್ ಆಗಿದೆ.",
   },
 };

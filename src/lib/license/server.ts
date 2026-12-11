@@ -438,3 +438,36 @@ export async function activateAppWithoutClaim(params: {
   revalidateTag(LICENSE_CACHE_TAG);
   return { ok: true };
 }
+
+export async function suspendLicense(params: {
+  approverEmail: string;
+  reason: string;
+}): Promise<
+  | { ok: true }
+  | { ok: false; code: "already_locked" | "db_error"; message?: string }
+> {
+  const admin = createAdminClient();
+  const nowIso = new Date().toISOString();
+
+  const { data: suspendedRows, error } = await admin
+    .from("app_license")
+    .update({
+      status: "suspended",
+      note: params.reason,
+      updated_at: nowIso,
+    })
+    .eq("id", true)
+    .eq("status", "active")
+    .select("id");
+
+  if (error) {
+    return { ok: false, code: "db_error", message: error.message };
+  }
+
+  if (!suspendedRows || suspendedRows.length !== 1) {
+    return { ok: false, code: "already_locked" };
+  }
+
+  revalidateTag(LICENSE_CACHE_TAG);
+  return { ok: true };
+}

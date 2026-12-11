@@ -71,3 +71,5 @@ Please review the Malayalam (`ml`) and Kannada (`kn`) translations listed below 
 | `kn` | `activation.title` / `nav.licenseAdmin` | Activation required / License Admin | ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ಅಗತ್ಯವಿದೆ / ಲೈಸೆನ್ಸ್ ಅಡ್ಮಿನ್ | Used formal `"ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ"` for activation; confirm vs `"ಆ್ಯಕ್ಟಿವೇಶನ್"`. |
 | `kn` | `activation.claimSectionTitle` | I have paid | ನಾನು ಪಾವತಿ ಮಾಡಿದ್ದೇನೆ | Natural button/heading phrasing; verify tone vs `"ಪಾವತಿ ಮಾಡಲಾಗಿದೆ"`. |
 | `kn` | `licenseAdmin.activateWithoutClaimButton` | Activate without a claim | ಕ್ಲೈಮ್ ಇಲ್ಲದೆ ಸಕ್ರಿಯಗೊಳಿಸಿ | Used `"ಕ್ಲೈಮ್"`; confirm whether `"ಪಾವತಿ ಅರ್ಜಿಯಿಲ್ಲದೆ ಸಕ್ರಿಯಗೊಳಿಸಿ"` reads better. |
+| `ml` | `licenseAdmin.deactivateButton` | Deactivate (lock the app) | നിർജ്ജീവമാക്കുക (ആപ്പ് ലോക്ക് ചെയ്യുക) | Used `"നിർജ്ജീവമാക്കുക"`; confirm natural phrasing for admin lock button. |
+| `kn` | `licenseAdmin.deactivateButton` | Deactivate (lock the app) | ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ (ಆ್ಯಪ್ ಲಾಕ್ ಮಾಡಿ) | Used `"ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ"`; confirm natural phrasing for admin lock button. |

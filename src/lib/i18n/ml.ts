@@ -911,7 +911,7 @@ export const ml: Translations = {
     activateWithoutClaimButton: "ക്ലെയിം ഇല്ലാതെ സജീവമാക്കുക",
     activateWithoutClaimTitle: "പേയ്‌മെന്റ് ക്ലെയിം ഇല്ലാതെ സജീവമാക്കുക",
     activateWithoutClaimBody:
-      "നേരിട്ടുള്ള ആക്ടിവേഷൻ സ്ഥിരീകരിക്കുക (ഉദാ. മറ്റൊരു മാർഗ്ഗത്തിലൂടെ തുക ലഭിച്ചത്). സജീവമാക്കിയാൽ ആപ്പ് സ്ഥിരമായി സജീവമായി തുടരും.",
+      "നേരിട്ടുള്ള ആക്ടിവേഷൻ സ്ഥിരീകരിക്കുക (ഉദാ. മറ്റൊരു മാർഗ്ഗത്തിലൂടെ തുക ലഭിച്ചത്).",
     activateWithoutClaimNoteLabel: "ആക്ടിവേഷൻ കുറിപ്പ്",
     activateWithoutClaimConfirm: "ആക്ടിവേഷൻ സ്ഥിരീകരിക്കുക",
     claimsTitle: "പേയ്‌മെന്റ് അപേക്ഷകൾ",
@@ -933,7 +933,7 @@ export const ml: Translations = {
     rejectButton: "നിരസിക്കുക",
     confirmApproveTitle: "അംഗീകരിച്ച് സജീവമാക്കൽ സ്ഥിരീകരിക്കുക",
     confirmApproveBody:
-      "ഈ പേയ്‌മെന്റ് അപേക്ഷ അംഗീകരിച്ച് ആപ്പ് ഉടൻ സജീവമാക്കണോ? സജീവമാക്കിയാൽ ആപ്പ് സജീവമായി തുടരും.",
+      "ഈ പേയ്‌മെന്റ് അപേക്ഷ അംഗീകരിച്ച് ആപ്പ് ഉടൻ സജീവമാക്കണോ?",
     confirmApproveAction: "അംഗീകരിച്ച് സജീവമാക്കുക",
     confirmRejectTitle: "പേയ്‌മെന്റ് അപേക്ഷ നിരസിക്കുക",
     confirmRejectBody:
@@ -941,12 +941,26 @@ export const ml: Translations = {
     rejectReasonLabel: "നിരസിക്കാനുള്ള കാരണം",
     rejectReasonPlaceholder: "നിരസിക്കാനുള്ള കാരണം വ്യക്തമാക്കുക...",
     confirmRejectAction: "നിരസിക്കൽ സ്ഥിരീകരിക്കുക",
+    deactivateSectionTitle: "ആപ്പ് ലോക്ക് ചെയ്യുക",
+    deactivateSectionBody:
+      "നിർജ്ജീവമാക്കിയാൽ അംഗീകരിക്കുന്നവർ ഒഴികെയുള്ള എല്ലാവർക്കും ആപ്പ് ഉടൻ ലോക്കാകും. പിന്നീട് ഈ പേജിൽ നിന്ന് വീണ്ടും സജീവമാക്കാം.",
+    deactivateButton: "നിർജ്ജീവമാക്കുക (ആപ്പ് ലോക്ക് ചെയ്യുക)",
+    deactivateModalTitle: "നിർജ്ജീവമാക്കുക (ആപ്പ് ലോക്ക് ചെയ്യുക)",
+    deactivateModalBody:
+      "ആപ്പ് ലോക്ക് ചെയ്യാൻ കാരണവും സ്ഥിരീകരണത്തിനായി LOCK എന്നും നൽകുക. അടുത്ത പേജിൽ ഉപയോക്താക്കൾക്ക് ആക്ടിവേഷൻ പേജ് കാണിക്കും.",
+    deactivateReasonLabel: "കാരണം",
+    deactivateReasonPlaceholder: "ആപ്പ് ലോക്ക് ചെയ്യുന്നതിനുള്ള കാരണം നൽകുക...",
+    deactivateConfirmPrompt: "സ്ഥിരീകരിക്കാൻ LOCK എന്ന് ടൈപ്പ് ചെയ്യുക",
+    deactivateConfirmMismatch: "സ്ഥിരീകരിക്കാൻ ദയവായി LOCK എന്ന് കൃത്യമായി ടൈപ്പ് ചെയ്യുക.",
+    deactivateConfirmAction: "ആപ്പ് ലോക്ക് ചെയ്യുക",
     noteRequiredError: "ദയവായി ഒരു കുറിപ്പ് നൽകുക.",
     processing: "പുതുക്കുന്നു...",
     approvedSuccess: "അപേക്ഷ അംഗീകരിച്ച് ആപ്പ് സജീവമാക്കി.",
     rejectedSuccess: "പേയ്‌മെന്റ് അപേക്ഷ നിരസിച്ചു.",
     activatedSuccess: "ആപ്പ് സജീവമാക്കി.",
+    deactivatedSuccess: "ആപ്പ് നിർജ്ജീവമാക്കി ലോക്ക് ചെയ്തു.",
     alreadyProcessedError: "ഈ അപേക്ഷ ഇതിനകം തീർപ്പാക്കിയിട്ടുണ്ട്.",
     alreadyActiveError: "ആപ്പ് ഇതിനകം സജീവമാണ്.",
+    alreadyLockedError: "ആപ്പ് ഇതിനകം ലോക്ക് ചെയ്തിട്ടുണ്ട്.",
   },
 };

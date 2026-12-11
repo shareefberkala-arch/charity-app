@@ -7,6 +7,7 @@ import {
   approvePaymentClaimAndActivate,
   isLicenseApproverEmail,
   rejectPaymentClaimById,
+  suspendLicense,
 } from "@/lib/license/server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -151,6 +152,44 @@ export async function activateWithoutClaimAction(
   if (!res.ok) {
     if (res.code === "already_active") {
       return { ok: false, error: t.licenseAdmin.alreadyActiveError };
+    }
+    return { ok: false, error: t.app.unexpectedError };
+  }
+
+  revalidatePath("/license-admin");
+  revalidatePath("/activate");
+  revalidatePath("/dashboard");
+  revalidatePath("/");
+
+  return { ok: true };
+}
+
+export async function deactivateAppAction(
+  reason: string,
+  confirmationText: string
+): Promise<LicenseAdminActionResult> {
+  const { t, email, error: authError } = await assertFreshApprover();
+  if (authError || !email) {
+    return { ok: false, error: authError || t.app.unexpectedError };
+  }
+
+  const cleanReason = String(reason ?? "").trim();
+  if (!cleanReason) {
+    return { ok: false, error: t.licenseAdmin.noteRequiredError };
+  }
+
+  if (String(confirmationText ?? "").trim() !== "LOCK") {
+    return { ok: false, error: t.licenseAdmin.deactivateConfirmMismatch };
+  }
+
+  const res = await suspendLicense({
+    approverEmail: email,
+    reason: cleanReason,
+  });
+
+  if (!res.ok) {
+    if (res.code === "already_locked") {
+      return { ok: false, error: t.licenseAdmin.alreadyLockedError };
     }
     return { ok: false, error: t.app.unexpectedError };
   }
