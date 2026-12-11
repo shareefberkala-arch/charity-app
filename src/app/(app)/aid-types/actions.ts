@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { parsePositiveInt } from "@/lib/applications/filters";
 import type { Translations } from "@/lib/i18n";
 import { getServerTranslations } from "@/lib/i18n/server";
+import { checkLicenseActiveForAction } from "@/lib/license/server";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ActionResult {
@@ -13,6 +14,14 @@ export interface ActionResult {
 
 async function assertSuperAdmin(t: Translations) {
   const supabase = await createClient();
+  const licenseError = await checkLicenseActiveForAction(
+    t.activation.lockedActionError,
+    t.activation.temporaryTitle
+  );
+  if (licenseError) {
+    return { supabase, error: licenseError };
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

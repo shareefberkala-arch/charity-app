@@ -13,7 +13,12 @@ export async function updateSession(request: NextRequest) {
   const timingEntries: TimingEntry[] = [];
   const totalStart = debugTiming ? performance.now() : 0;
 
-  let supabaseResponse = NextResponse.next({ request });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-pathname", request.nextUrl.pathname);
+
+  let supabaseResponse = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
 
   const applyTimingHeader = (res: NextResponse) => {
     if (!debugTiming) return res;
@@ -81,10 +86,19 @@ export async function updateSession(request: NextRequest) {
           options: CookieOptions;
         }[]
       ) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        );
-        supabaseResponse = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value }) => {
+          request.cookies.set(name, value);
+          requestHeaders.set(
+            "cookie",
+            request.cookies
+              .getAll()
+              .map((c) => `${c.name}=${c.value}`)
+              .join("; ")
+          );
+        });
+        supabaseResponse = NextResponse.next({
+          request: { headers: requestHeaders },
+        });
         cookiesToSet.forEach(({ name, value, options }) =>
           supabaseResponse.cookies.set(name, value, options)
         );

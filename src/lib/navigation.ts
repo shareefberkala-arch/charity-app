@@ -10,7 +10,8 @@ export type NavIconName =
   | "applications"
   | "newApplication"
   | "idCards"
-  | "auditLogs";
+  | "auditLogs"
+  | "licenseAdmin";
 
 export interface NavItem {
   href: string;
@@ -20,11 +21,13 @@ export interface NavItem {
 
 export function getNavItemsForRole(
   role: UserRole,
-  t: Translations
+  t: Translations,
+  options: { isApprover?: boolean } = {}
 ): NavItem[] {
+  let items: NavItem[];
   switch (role) {
     case "super_admin":
-      return [
+      items = [
         { href: "/dashboard", label: t.nav.dashboard, icon: "dashboard" },
         { href: "/districts", label: t.nav.districts, icon: "districts" },
         { href: "/divisions", label: t.nav.divisionsUnits, icon: "divisions" },
@@ -51,8 +54,9 @@ export function getNavItemsForRole(
           icon: "auditLogs",
         },
       ];
+      break;
     case "team_leader":
-      return [
+      items = [
         { href: "/dashboard", label: t.nav.dashboard, icon: "dashboard" },
         { href: "/users", label: t.nav.myTeam, icon: "users" },
         {
@@ -61,8 +65,9 @@ export function getNavItemsForRole(
           icon: "applications",
         },
       ];
+      break;
     case "team_member":
-      return [
+      items = [
         { href: "/dashboard", label: t.nav.dashboard, icon: "dashboard" },
         {
           href: "/applications/new",
@@ -75,5 +80,16 @@ export function getNavItemsForRole(
           icon: "applications",
         },
       ];
+      break;
   }
+
+  if (options.isApprover) {
+    items.push({
+      href: "/license-admin",
+      label: t.nav.licenseAdmin,
+      icon: "licenseAdmin",
+    });
+  }
+
+  return items;
 }

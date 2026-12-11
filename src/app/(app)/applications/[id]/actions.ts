@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { normalizeCardStatus } from "@/lib/cards/lifecycle";
 import { type Translations } from "@/lib/i18n";
 import { getServerTranslations } from "@/lib/i18n/server";
+import { checkLicenseActiveForAction } from "@/lib/license/server";
 import { createClient } from "@/lib/supabase/server";
 import type {
   AidRecordItem,
@@ -27,6 +28,14 @@ export interface ReviewResult {
 
 async function assertSuperAdmin(t: Translations) {
   const supabase = await createClient();
+  const licenseError = await checkLicenseActiveForAction(
+    t.activation.lockedActionError,
+    t.activation.temporaryTitle
+  );
+  if (licenseError) {
+    return { supabase, error: licenseError };
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -150,6 +159,14 @@ export async function addAidRecordAction(
     createClient(),
     getServerTranslations(),
   ]);
+  const licenseError = await checkLicenseActiveForAction(
+    t.activation.lockedActionError,
+    t.activation.temporaryTitle
+  );
+  if (licenseError) {
+    return { ok: false, error: licenseError };
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

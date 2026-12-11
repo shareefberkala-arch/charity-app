@@ -59,3 +59,15 @@ Please review the Malayalam (`ml`) and Kannada (`kn`) translations listed below 
 | `kn` | `cardLifecycle.reissueCountLabel` | Reissue Count | ಮರು-ವಿತರಣೆ ಸಂಖ್ಯೆ | Confirm `"ಮರು-ವಿತರಣೆ ಸಂಖ್ಯೆ"` vs `"ಮರು-ನೀಡಿಕೆ ಸಂಖ್ಯೆ"`. |
 | `kn` | `cardLifecycle.reactivateSubmitButton` | Confirm Reactivate | ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ದೃಢೀಕರಿಸಿ | Verify naturalness of `"ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ದೃಢೀಕರಿಸಿ"` in confirmation dialogs. |
 | `kn` | `idCards.validUntilLabel` | Valid until | ಮಾನ್ಯತೆ | Short form `"ಮಾನ್ಯತೆ"` kept concise for CR80 `85.6 × 54 mm` card space; confirm vs `"ಮಾನ್ಯತೆ ಅವಧಿ"`. |
+
+## Phase 8A (Manual Activation Gate) Additions
+
+| Language | Key | English | Current Translation | Why Unsure |
+| --- | --- | --- | --- | --- |
+| `ml` | `activation.title` / `nav.licenseAdmin` | Activation required / License Admin | ആക്ടിവേഷൻ ആവശ്യമാണ് / ലൈസൻസ് അഡ്മിൻ | Kept technical English terms (`ആക്ടിവേഷൻ`, `ലൈസൻസ് അഡ്മിൻ`) in Malayalam script for familiarity; verify preference. |
+| `ml` | `activation.claimSectionTitle` | I have paid | ഞാൻ പണം അടച്ചു | Everyday conversational wording; confirm button/section tone vs `"പേയ്‌മെന്റ് പൂർത്തിയാക്കി"`. |
+| `ml` | `activation.utrLabel` | UTR / UPI Reference | UTR / UPI റഫറൻസ് | Kept `UTR` and `UPI` acronyms in English script per convention. |
+| `ml` | `licenseAdmin.activateWithoutClaimButton` | Activate without a claim | ക്ലെയിം ഇല്ലാതെ സജീവമാക്കുക | Transliterated `"ക്ലെയിം"`; confirm whether `"പേയ്‌മെന്റ് അപേക്ഷയില്ലാതെ സജീവമാക്കുക"` is clearer. |
+| `kn` | `activation.title` / `nav.licenseAdmin` | Activation required / License Admin | ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ಅಗತ್ಯವಿದೆ / ಲೈಸೆನ್ಸ್ ಅಡ್ಮಿನ್ | Used formal `"ಸಕ್ರಿಯಗೊಳಿಸುವಿಕೆ"` for activation; confirm vs `"ಆ್ಯಕ್ಟಿವೇಶನ್"`. |
+| `kn` | `activation.claimSectionTitle` | I have paid | ನಾನು ಪಾವತಿ ಮಾಡಿದ್ದೇನೆ | Natural button/heading phrasing; verify tone vs `"ಪಾವತಿ ಮಾಡಲಾಗಿದೆ"`. |
+| `kn` | `licenseAdmin.activateWithoutClaimButton` | Activate without a claim | ಕ್ಲೈಮ್ ಇಲ್ಲದೆ ಸಕ್ರಿಯಗೊಳಿಸಿ | Used `"ಕ್ಲೈಮ್"`; confirm whether `"ಪಾವತಿ ಅರ್ಜಿಯಿಲ್ಲದೆ ಸಕ್ರಿಯಗೊಳಿಸಿ"` reads better. |

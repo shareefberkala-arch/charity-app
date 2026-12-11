@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { securityConfig } from "@/lib/config/security";
 import { getServerTranslations } from "@/lib/i18n/server";
+import { checkLicenseActiveForAction } from "@/lib/license/server";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 export interface CreateUserInput {
@@ -38,6 +39,14 @@ export async function createTeamUserAction(
     createClient(),
     getServerTranslations(),
   ]);
+  const licenseError = await checkLicenseActiveForAction(
+    t.activation.lockedActionError,
+    t.activation.temporaryTitle
+  );
+  if (licenseError) {
+    return { ok: false, error: licenseError };
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -186,6 +195,14 @@ export async function toggleUserActiveAction(
     createClient(),
     getServerTranslations(),
   ]);
+  const licenseError = await checkLicenseActiveForAction(
+    t.activation.lockedActionError,
+    t.activation.temporaryTitle
+  );
+  if (licenseError) {
+    return { ok: false, error: licenseError };
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

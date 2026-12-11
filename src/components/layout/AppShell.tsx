@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  BadgeCheck,
   CreditCard,
   FilePlus2,
   FileText,
@@ -38,6 +39,7 @@ import type { Profile } from "@/types/database";
 interface AppShellProps {
   profile: Profile;
   requiresGate: boolean;
+  isApprover?: boolean;
   notificationsSlot?: ReactNode;
   children: React.ReactNode;
 }
@@ -68,12 +70,15 @@ function NavIcon({
       return <CreditCard className={className} />;
     case "auditLogs":
       return <ScrollText className={className} />;
+    case "licenseAdmin":
+      return <BadgeCheck className={className} />;
   }
 }
 
 export function AppShell({
   profile,
   requiresGate,
+  isApprover = false,
   notificationsSlot = null,
   children,
 }: AppShellProps) {
@@ -97,7 +102,9 @@ export function AppShell({
     };
   }, [profile.id, requiresGate, setActiveUserId]);
 
-  const navItems = requiresGate ? [] : getNavItemsForRole(profile.role, t);
+  const navItems = requiresGate
+    ? []
+    : getNavItemsForRole(profile.role, t, { isApprover });
 
   const isRouteActive = (href: string) => {
     if (href === "/applications") {

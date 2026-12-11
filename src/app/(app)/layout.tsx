@@ -1,11 +1,18 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { Bell } from "lucide-react";
-import { AppShell } from "@/components/layout/AppShell";
 import { SignOutButton } from "@/components/auth/SignOutButton";
+import { AppShell } from "@/components/layout/AppShell";
+import { TemporaryErrorScreen } from "@/components/license/TemporaryErrorScreen";
 import { AsyncNotificationBell } from "@/components/notifications/AsyncNotificationBell";
 import { getCurrentUserProfile } from "@/lib/auth/session";
 import { isMfaMandatoryForRole } from "@/lib/config/security";
 import { getServerTranslations } from "@/lib/i18n/server";
+import {
+  getLicenseStatus,
+  isLicenseApproverEmail,
+} from "@/lib/license/server";
 import { timeAsync } from "@/lib/perf/timing";
 
 function NotificationBellFallback() {
@@ -19,16 +26,25 @@ function NotificationBellFallback() {
   );
 }
 
+const EXEMPT_LICENSE_PATHS: ReadonlySet<string> = new Set([
+  "/change-password",
+  "/security",
+  "/activate",
+  "/license-admin",
+]);
+
 export default async function AppLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return timeAsync("layout.total", async () => {
-    const [{ profile, aal, mustChangePassword }, { t }] = await Promise.all([
+    const [authState, { t }, headerList] = await Promise.all([
       getCurrentUserProfile(),
       getServerTranslations(),
+      headers(),
     ]);
+    const { email, profile, aal, mustChangePassword } = authState;
 
     if (!profile) {
       return (
@@ -41,9 +57,32 @@ export default async function AppLayout({
       );
     }
 
+    const currentPath = String(headerList.get("x-pathname") ?? "").trim();
+    const isExemptPath = EXEMPT_LICENSE_PATHS.has(currentPath);
+
+    if (!isExemptPath) {
+      let licenseIsActive = false;
+      try {
+        const licenseState = await timeAsync("layout.licenseStatus", () =>
+          getLicenseStatus()
+        );
+        licenseIsActive = licenseState.isActive;
+      } catch {
+        return <TemporaryErrorScreen />;
+      }
+
+      if (!licenseIsActive) {
+        redirect("/activate");
+      }
+    }
+
     const requiresMfaSetup =
       isMfaMandatoryForRole(profile.role) && aal.currentLevel !== "aal2";
     const requiresGate = mustChangePassword || requiresMfaSetup;
+
+    const isApprover =
+      aal.currentLevel === "aal2" &&
+      isLicenseApproverEmail(email || profile.email);
 
     const notificationsSlot = requiresGate ? null : (
       <Suspense fallback={<NotificationBellFallback />}>
@@ -55,6 +94,7 @@ export default async function AppLayout({
       <AppShell
         profile={profile}
         requiresGate={requiresGate}
+        isApprover={isApprover}
         notificationsSlot={notificationsSlot}
       >
         {children}

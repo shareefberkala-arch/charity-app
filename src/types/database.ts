@@ -176,3 +176,40 @@ export interface DuplicateMatchItem {
   id_number: string | null;
   reasons: DuplicateMatchReason[];
 }
+
+export type AppLicenseStatus = "pending" | "active" | "suspended";
+
+export type AppLicenseActivatedBy = "payment" | "manual";
+
+export interface AppLicenseRecord {
+  id: boolean;
+  status: AppLicenseStatus;
+  amount_paise: number | null;
+  currency: string;
+  activated_by: AppLicenseActivatedBy | null;
+  activated_by_email: string | null;
+  activated_at: string | null;
+  note: string | null;
+  updated_at: string | null;
+}
+
+export type LicensePaymentStatus = "submitted" | "approved" | "rejected";
+
+export interface LicensePaymentRecord {
+  id: string;
+  provider: string;
+  order_id: string;
+  payment_id: string;
+  amount_paise: number;
+  status: LicensePaymentStatus;
+  payer_name: string | null;
+  payment_date: string | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+  paid_at: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_by_name?: string | null;
+}

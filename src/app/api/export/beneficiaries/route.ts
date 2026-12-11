@@ -14,6 +14,10 @@ import {
   type CardEffectiveState,
 } from "@/lib/cards/lifecycle";
 import { isMfaMandatoryForRole } from "@/lib/config/security";
+import {
+  assertLicenseActive,
+  LicenseLockedError,
+} from "@/lib/license/server";
 import { createClient } from "@/lib/supabase/server";
 import type {
   Beneficiary,
@@ -130,6 +134,21 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       { error: "Two-step verification required" },
       { status: 403 }
+    );
+  }
+
+  try {
+    await assertLicenseActive();
+  } catch (err) {
+    if (err instanceof LicenseLockedError) {
+      return NextResponse.json(
+        { error: "Activation required" },
+        { status: 403 }
+      );
+    }
+    return NextResponse.json(
+      { error: "Temporary problem, please try again" },
+      { status: 503 }
     );
   }
 
